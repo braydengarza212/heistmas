@@ -161,7 +161,6 @@ export class App {
     if (this.mode === 'menu') this.menuScene.update(dt);
     else if (this.heist && !this.loading) this.heist.update(dt);
     this.online.update();
-    if (this.mode === 'menu') this.hud.tickPot(dt);
     this.engine.render();
     this.input.endFrame();
     this.engine.trackFrameTime(dt);

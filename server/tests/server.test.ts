@@ -64,6 +64,10 @@ test('treasury claims fees, pays winners, and retries a failed payout exactly on
     [1_000_000_000, 600_000_000, 400_000_000],
   );
   assert.ok(res.winners.every((w) => w.status === 'failed'));
+  const log = store.winners.data.list;
+  assert.equal(log.length, 3, 'only the podium is logged');
+  assert.deepEqual(log.map((w) => [w.round, w.place, w.username, w.status]), [[1, 1, 'Ana', 'failed'], [1, 2, 'Ben', 'failed'], [1, 3, 'Cy', 'failed']]);
+  assert.ok(log.every((w) => w.wallet.length >= 32), 'full wallet addresses are kept');
   assert.equal(store.treasury.data.owedLamports, 2_000_000_000);
   assert.equal(t.potLamports(), 0, 'the next pot starts empty; failed payouts are owed, not rolled over');
 
@@ -74,6 +78,7 @@ test('treasury claims fees, pays winners, and retries a failed payout exactly on
   assert.equal(rec.status, 'sent');
   assert.equal(store.treasury.data.paidTotalLamports, 2_000_000_000);
   assert.equal(store.treasury.data.owedLamports, 0);
+  assert.ok(log.every((w) => w.status === 'sent' && w.signature === rec.signature && w.paidAt), 'the log records the paying transaction');
   const before = await chain.walletBalance();
   await (t as unknown as { retryFailed: () => Promise<void> }).retryFailed();
   assert.equal(await chain.walletBalance(), before, 'a sent payout is never sent again');
@@ -91,6 +96,7 @@ test('house cut and rollover carry into the next pot', async () => {
   assert.equal(res.winners[0].lamports, 450_000_000); // 50% of the 900M after the cut
   assert.equal(res.rolledOverLamports, 450_000_000);
   assert.equal(t.potLamports(), 450_000_000);
+  assert.deepEqual(store.winners.data.list.map((w) => [w.round, w.place, w.username, w.lamports]), [[7, 1, 'Solo', 450_000_000]]);
 });
 
 // ---------------------------------------------------------------- run checks

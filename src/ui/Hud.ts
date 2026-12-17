@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { ICON } from './icons';
 import { formatMoney, formatTime, formatTimeMs } from '../core/math';
-import { LAMPORTS_PER_SOL, type PotState, type Standings } from '../shared/protocol';
+import { LAMPORTS_PER_SOL, type Standings } from '../shared/protocol';
 
 type ToastKind = 'good' | 'bad' | 'info' | 'star' | 'loot';
 
@@ -32,16 +32,10 @@ export class Hud {
   private controls: HTMLDivElement;
   private lockHint: HTMLDivElement;
   private fpsEl: HTMLDivElement;
-  private potEl: HTMLDivElement;
   private raceEl: HTMLDivElement;
   private cdEl: HTMLDivElement;
   private stageEl: HTMLDivElement;
   private stageTimer = 0;
-  private potShown = 0;
-  private potClock = performance.now();
-  private potTarget = 0;
-  private potKey = '';
-  private flashT = 0;
   private lastCd = '';
   private floaters: Floater[] = [];
   private lastStars = -1;
@@ -65,13 +59,6 @@ export class Hud {
       <div class="timer panel">${ICON.clock}<span>6:00</span></div>
       <div class="wanted panel"><div class="stars">${ICON.star.repeat(5)}</div><div class="label"></div></div>
       <div class="health panel">${ICON.heart.repeat(10)}</div>
-      <div class="pot panel">
-        <div class="pot-top"><span class="pot-tag">PRIZE POT</span><span class="pot-round"></span></div>
-        <div class="pot-amount"><b>0.000</b><span class="unit">SOL</span><span class="usd"></span></div>
-        <div class="pot-label">Creator fees up for grabs this round</div>
-        <div class="pot-split"></div>
-        <div class="pot-live"><i></i><span>Fees are claimed live, around the clock</span></div>
-      </div>
       <div class="crosshair"><i class="ch-t"></i><i class="ch-b"></i><i class="ch-l"></i><i class="ch-r"></i><b></b></div>
       <div class="camlock"><kbd>Q</kbd> CAMERA LOCKED</div>
       <div class="weapon panel"><b>❄</b><div><div class="w-name"></div><div class="w-kind"></div><div class="w-ammo"></div></div></div>
@@ -104,7 +91,6 @@ export class Hud {
     this.controls = this.q('.controls-hint');
     this.lockHint = this.q('.lock-hint');
     this.fpsEl = this.q('.fps');
-    this.potEl = this.q('.pot');
     this.raceEl = this.q('.race');
     this.cdEl = this.q('.countdown');
     this.stageEl = this.q('.stage-banner');
@@ -181,33 +167,6 @@ export class Hud {
   setOnline(on: boolean) {
     this.el.classList.toggle('online', on);
     if (!on) this.countdown(null);
-  }
-
-  /** Prize pot above the loot counter: claimed + still-unclaimed fees, split by place. */
-  setPot(pot: PotState, round: number) {
-    const payable = Math.floor(((pot.lamports + pot.pendingLamports) * (100 - pot.houseCutPercent)) / 100);
-    this.potTarget = payable;
-    const key = `${payable}|${round}|${pot.solUsd}|${pot.split.join(',')}`;
-    if (key === this.potKey) return;
-    this.potKey = key;
-    (this.potEl.querySelector('.pot-round') as HTMLElement).textContent = `ROUND ${round}`;
-    const usd = pot.solUsd ? `≈ $${Math.round((payable / LAMPORTS_PER_SOL) * pot.solUsd).toLocaleString('en-US')}` : '';
-    (this.potEl.querySelector('.usd') as HTMLElement).textContent = usd;
-    const places = ['1st', '2nd', '3rd', '4th', '5th'];
-    (this.potEl.querySelector('.pot-split') as HTMLElement).innerHTML = pot.split
-      .map((pct, i) => `<span class="p${i + 1}"><i>${places[i] ?? `#${i + 1}`}</i>${solText(Math.floor((payable * pct) / 100))}</span>`)
-      .join('');
-    this.potEl.classList.toggle('degraded', pot.status !== 'ok');
-  }
-
-  /** A fresh fee claim landed in the pot. */
-  flashFees(lamports: number) {
-    const live = this.potEl.querySelector('.pot-live span') as HTMLElement;
-    live.textContent = `+${solText(lamports)} SOL in fees just claimed`;
-    this.flashT = 4;
-    this.potEl.classList.remove('pot-flash');
-    void this.potEl.offsetWidth;
-    this.potEl.classList.add('pot-flash');
   }
 
   setRace(st: Standings | null, you: string | null, me: { status: string; timeMs: number | null; rank: number | null }) {
@@ -440,32 +399,11 @@ export class Hud {
     this.fpsEl.textContent = fps === null ? '' : `${fps.toFixed(0)} FPS`;
   }
 
-  /** Ticks the pot counter; safe to call without a camera (menus). */
-  tickPot(_dt: number) {
-    // wall-clock time: the game's own timestep is capped and crawls on slow machines
-    const now = performance.now();
-    const dt = Math.min(0.5, (now - this.potClock) / 1000);
-    this.potClock = now;
-    if (this.potShown !== this.potTarget) {
-      const diff = this.potTarget - this.potShown;
-      this.potShown = Math.abs(diff) < 2000 ? this.potTarget : this.potShown + diff * Math.min(1, dt * 4);
-      (this.potEl.querySelector('.pot-amount b') as HTMLElement).textContent = solText(this.potShown);
-    }
-    if (this.flashT > 0) {
-      this.flashT -= dt;
-      if (this.flashT <= 0) {
-        (this.potEl.querySelector('.pot-live span') as HTMLElement).textContent = 'Fees are claimed live, around the clock';
-        this.potEl.classList.remove('pot-flash');
-      }
-    }
-  }
-
   update(dt: number, camera: THREE.Camera) {
     if (this.stageTimer > 0) {
       this.stageTimer -= dt;
       if (this.stageTimer <= 0) this.stageEl.classList.remove('show');
     }
-    this.tickPot(dt);
     if (this.zoneTimer > 0) {
       this.zoneTimer -= dt;
       if (this.zoneTimer <= 0) this.zoneEl.classList.remove('show');

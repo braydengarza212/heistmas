@@ -210,6 +210,22 @@ export class Treasury {
       signature: null,
     }));
 
+    const at = Date.now();
+    for (const w of top.map((t, i) => ({ t, i }))) {
+      this.store.winners.data.list.push({
+        round,
+        place: w.i + 1,
+        username: w.t.username,
+        wallet: w.t.wallet,
+        timeMs: w.t.timeMs,
+        lamports: amounts[w.i],
+        status: amounts[w.i] > 0 ? 'sending' : 'rolled-over',
+        signature: null,
+        at,
+      });
+    }
+    this.store.winners.flush();
+
     if (!transfers.length) {
       this.log(`round ${round}: no payouts (pot ${(pot / 1e9).toFixed(6)} SOL, ${(rolledOver / 1e9).toFixed(6)} SOL rolls over)`);
       this.emit();
@@ -228,8 +244,34 @@ export class Treasury {
     return { potLamports: pot, houseLamports: house, rolledOverLamports: rolledOver, winners };
   }
 
-  /** Sends (or re-sends) one payout record. Never pays a record twice. */
+  /** Sends (or re-sends) one payout record, then updates the permanent winners log. */
   private async pay(rec: PayoutRecord) {
+    try {
+      await this.payOnce(rec);
+    } finally {
+      this.syncWinnerLog(rec);
+    }
+  }
+
+  /** Copies a payout's status and transaction signature onto its winners-log entries. */
+  private syncWinnerLog(rec: PayoutRecord) {
+    let changed = false;
+    for (const e of this.store.winners.data.list) {
+      if (e.round !== rec.round || e.lamports <= 0) continue;
+      if (!rec.transfers.some((t) => t.place === e.place && t.wallet === e.wallet)) continue;
+      const paidAt = rec.status === 'sent' ? (e.paidAt ?? Date.now()) : undefined;
+      if (e.status === rec.status && e.signature === rec.signature && e.paidAt === paidAt && e.lastError === rec.lastError) continue;
+      e.status = rec.status;
+      e.signature = rec.signature;
+      e.paidAt = paidAt;
+      e.lastError = rec.lastError;
+      changed = true;
+    }
+    if (changed) this.store.winners.flush();
+  }
+
+  /** Sends (or re-sends) one payout record. Never pays a record twice. */
+  private async payOnce(rec: PayoutRecord) {
     const total = rec.transfers.reduce((a, t) => a + t.lamports, 0);
     if (this.cfg.dryRun) {
       this.log(`round ${rec.round}: DRY_RUN — would pay ${rec.transfers.map((t) => `${t.username} ${(t.lamports / 1e9).toFixed(6)} SOL`).join(', ')}`);

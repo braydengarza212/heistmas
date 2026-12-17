@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Heistmas · Winners</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; font: 14px/1.45 system-ui, sans-serif; background: #10131a; color: #e8ebf2; }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 60px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  p.sub { margin: 0 0 18px; color: #9aa3b5; }
+  form, .bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+  input { flex: 1; min-width: 220px; padding: 8px 10px; border-radius: 6px; border: 1px solid #333b4d; background: #181c26; color: inherit; }
+  button { padding: 8px 14px; border-radius: 6px; border: 0; background: #3a6df0; color: #fff; font-weight: 600; cursor: pointer; }
+  button.ghost { background: #252b38; }
+  .stats { display: flex; gap: 18px; flex-wrap: wrap; color: #9aa3b5; margin-bottom: 10px; }
+  .stats b { color: #e8ebf2; }
+  .err { color: #ff8080; }
+  .warn { background: #3a2a10; color: #ffcc66; padding: 8px 12px; border-radius: 6px; margin-bottom: 12px; }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid #232938; white-space: nowrap; }
+  th { color: #9aa3b5; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+  td.wallet { font-family: ui-monospace, monospace; font-size: 12px; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .st { padding: 2px 8px; border-radius: 99px; font-size: 12px; font-weight: 600; }
+  .st.sent { background: #123d25; color: #6fe3a0; }
+  .st.sending { background: #3a3210; color: #ffd866; }
+  .st.failed { background: #401818; color: #ff8a8a; }
+  .st.rolled-over { background: #252b38; color: #9aa3b5; }
+  a { color: #8fb3ff; }
+  button.copy { background: none; color: #8fb3ff; padding: 0 4px; font-weight: 400; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Podium winners</h1>
+  <p class="sub">Every 1st, 2nd and 3rd place, with their full payout address and the transaction that paid them. Newest first.</p>
+  <form id="login">
+    <input id="token" type="password" placeholder="Admin token (ADMIN_TOKEN on Railway)" autocomplete="off">
+    <button>Show winners</button>
+  </form>
+  <div id="out"></div>
+</main>
+<script>
+  const out = document.getElementById('out');
+  const tokenEl = document.getElementById('token');
+  tokenEl.value = sessionStorage.getItem('heistmasAdmin') || '';
+  let rows = [];
+
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const fmtTime = (ms) => { const s = ms / 1000; return `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, '0')}`; };
+  const fmtDate = (t) => (t ? new Date(t).toLocaleString() : '');
+  const place = (n) => ['1st', '2nd', '3rd'][n - 1] || `#${n}`;
+
+  async function load() {
+    const token = tokenEl.value.trim();
+    if (!token) return;
+    out.innerHTML = 'Loading…';
+    try {
+      const r = await fetch('/api/admin/winners', { headers: { Authorization: `Bearer ${token}` } });
+      if (r.status === 401) { out.innerHTML = '<p class="err">Wrong admin token (or ADMIN_TOKEN is not set on the server).</p>'; return; }
+      if (!r.ok) { out.innerHTML = `<p class="err">Server error ${r.status}.</p>`; return; }
+      sessionStorage.setItem('heistmasAdmin', token);
+      const data = await r.json();
+      rows = data.winners;
+      render(data);
+    } catch (e) {
+      out.innerHTML = `<p class="err">${esc(e.message)}</p>`;
+    }
+  }
+
+  function render(data) {
+    const paid = rows.filter((w) => w.status === 'sent');
+    const owed = rows.filter((w) => w.status === 'sending' || w.status === 'failed');
+    const sum = (a) => a.reduce((t, w) => t + w.sol, 0).toFixed(6);
+    out.innerHTML = `
+      ${data.dryRun ? '<div class="warn">DRY_RUN is on: the server is not sending payouts, so nothing here has been paid automatically.</div>' : ''}
+      <div class="stats">
+        <span>Podium finishes <b>${rows.length}</b></span>
+        <span>Paid <b>${paid.length}</b> (${sum(paid)} SOL)</span>
+        <span>Not paid yet <b>${owed.length}</b> (${sum(owed)} SOL)</span>
+        <span>Network <b>${esc(data.cluster)}</b></span>
+      </div>
+      <div class="bar"><button class="ghost" id="csv">Download CSV</button><button class="ghost" id="reload">Refresh</button></div>
+      <div class="scroll"><table>
+        <thead><tr><th>Round</th><th>Place</th><th>Player</th><th>Wallet</th><th>Time</th><th class="num">SOL</th><th>Status</th><th>Proof</th><th>Round ended</th><th>Paid at</th></tr></thead>
+        <tbody>${rows.map((w) => `<tr>
+          <td>${w.round}</td><td>${place(w.place)}</td><td>${esc(w.username)}</td>
+          <td class="wallet">${esc(w.wallet)} <button class="copy" data-copy="${esc(w.wallet)}">copy</button></td>
+          <td>${fmtTime(w.timeMs)}</td><td class="num">${w.sol.toFixed(6)}</td>
+          <td><span class="st ${esc(w.status)}" title="${esc(w.lastError || '')}">${esc(w.status)}</span></td>
+          <td>${w.proof ? `<a href="${esc(w.proof)}" target="_blank" rel="noopener">Solscan</a>` : '—'}</td>
+          <td>${fmtDate(w.at)}</td><td>${fmtDate(w.paidAt)}</td>
+        </tr>`).join('') || '<tr><td colspan="10">No podium finishes recorded yet.</td></tr>'}</tbody>
+      </table></div>`;
+    document.getElementById('csv').onclick = downloadCsv;
+    document.getElementById('reload').onclick = load;
+    out.querySelectorAll('[data-copy]').forEach((b) => (b.onclick = () => navigator.clipboard.writeText(b.dataset.copy).then(() => (b.textContent = 'copied'))));
+  }
+
+  function downloadCsv() {
+    const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const head = ['round', 'place', 'username', 'wallet', 'time', 'sol', 'lamports', 'status', 'signature', 'proof_url', 'round_ended_utc', 'paid_at_utc', 'error'];
+    const iso = (t) => (t ? new Date(t).toISOString() : '');
+    const lines = rows.map((w) => [w.round, w.place, w.username, w.wallet, fmtTime(w.timeMs), w.sol.toFixed(9), w.lamports, w.status, w.signature, w.proof, iso(w.at), iso(w.paidAt), w.lastError].map(cell).join(','));
+    const blob = new Blob([[head.join(','), ...lines].join('\n')], { type: 'text/csv' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `heistmas-winners-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+  }
+
+  document.getElementById('login').onsubmit = (e) => { e.preventDefault(); load(); };
+  if (tokenEl.value) load();
+</script>
+</body>
+</html>

@@ -36,6 +36,27 @@ export interface PayoutRecord {
   lastError?: string;
 }
 
+/**
+ * One podium finish (1st, 2nd or 3rd), kept forever: who placed, the full
+ * payout address, what they were owed and the transaction that paid them.
+ * Survives account and stats resets so payments can always be proven.
+ */
+export interface WinnerEntry {
+  round: number;
+  place: number;
+  username: string;
+  wallet: string;
+  timeMs: number;
+  lamports: number;
+  status: PayoutStatus;
+  signature: string | null;
+  /** When the round ended. */
+  at: number;
+  /** When the payout was confirmed on-chain. */
+  paidAt?: number;
+  lastError?: string;
+}
+
 export interface ClaimRecord {
   at: number;
   lamports: number;
@@ -100,6 +121,8 @@ export class Store {
   readonly users: JsonFile<{ list: UserRecord[]; accountsEpoch?: number }>;
   readonly treasury: JsonFile<TreasuryLedger>;
   readonly rounds: JsonFile<RoundLog>;
+  /** Every podium finish ever (never trimmed, never reset). */
+  readonly winners: JsonFile<{ list: WinnerEntry[] }>;
   private byId = new Map<string, UserRecord>();
   private byWallet = new Map<string, UserRecord>();
   private byToken = new Map<string, UserRecord>();
@@ -119,6 +142,8 @@ export class Store {
       payouts: [],
     }));
     this.rounds = new JsonFile(join(dir, 'rounds.json'), () => ({ lastRoundId: 0, results: [], flagged: [] }));
+    this.winners = new JsonFile(join(dir, 'winners.json'), () => ({ list: [] }));
+    this.backfillWinners();
     this.applyAccountsReset();
     for (const u of this.users.data.list) this.index(u);
     this.applyStatsReset();
@@ -196,9 +221,33 @@ export class Store {
     this.users.touch();
   }
 
+  /** First run with the winners log: copy in the paid podiums the payout ledger still has. */
+  private backfillWinners() {
+    if (this.winners.data.list.length || !this.treasury.data.payouts.length) return;
+    for (const p of this.treasury.data.payouts) {
+      for (const t of p.transfers) {
+        this.winners.data.list.push({
+          round: p.round,
+          place: t.place,
+          username: t.username,
+          wallet: t.wallet,
+          timeMs: t.timeMs,
+          lamports: t.lamports,
+          status: p.status,
+          signature: p.signature,
+          at: p.createdAt,
+          paidAt: p.status === 'sent' ? (p.sentAt ?? p.createdAt) : undefined,
+          lastError: p.lastError,
+        });
+      }
+    }
+    this.winners.flush();
+  }
+
   flushAll() {
     this.users.flush();
     this.treasury.flush();
     this.rounds.flush();
+    this.winners.flush();
   }
 }

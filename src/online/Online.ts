@@ -749,9 +749,6 @@ export class Online implements OnlineView {
   // ------------------------------------------------------------- messages
   private onMessage(m: ServerMsg) {
     switch (m.t) {
-      case 'pot':
-        if (m.flash && this.app.inHeist) this.hud.flashFees(m.flash);
-        break;
       case 'round': {
         const r = m.round;
         if (r.id === this.targetRound && r.phase === 'live' && this.telemetry && !this.telemetry.started) this.telemetry.begin();
@@ -812,7 +809,6 @@ export class Online implements OnlineView {
     if (this.stage === 'idle') return;
     const c = this.client;
     const now = c.serverNow();
-    if (c.pot && this.app.inHeist) this.hud.setPot(c.pot, c.pot.round);
     if (this.app.inHeist && (this.stage === 'racing' || this.stage === 'waiting' || this.stage === 'escaped')) {
       const st = c.standings && c.standings.round === this.targetRound ? c.standings : null;
       const status = this.stage === 'waiting' ? 'waiting for GO' : this.stage === 'escaped' ? 'escaped!' : 'racing…';

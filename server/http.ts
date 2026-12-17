@@ -169,6 +169,15 @@ export function createHttp(deps: { cfg: Config; game: Game; accounts: Accounts; 
         users: store.userCount,
       });
     }
+    if (req.method === 'GET' && path === '/api/admin/winners') {
+      if (!cfg.adminToken || bearer(req) !== cfg.adminToken) return json(res, 401, { error: 'auth' });
+      const tx = (sig: string | null) => (sig ? `https://solscan.io/tx/${sig}${cfg.cluster === 'devnet' ? '?cluster=devnet' : ''}` : '');
+      const list = store.winners.data.list
+        .slice()
+        .reverse()
+        .map((w) => ({ ...w, sol: w.lamports / 1e9, proof: tx(w.signature) }));
+      return json(res, 200, { cluster: cfg.cluster, dryRun: cfg.dryRun, winners: list });
+    }
     return json(res, 404, { error: 'not-found' });
   }
 
