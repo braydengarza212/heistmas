@@ -24,8 +24,8 @@ export class App {
   readonly board = createLeaderboard();
   readonly hud: Hud;
   private touch: TouchControls;
-  /** Same test as the rotate screen in styles.css: a phone held sideways. */
-  private sideways = window.matchMedia('(hover: none) and (pointer: coarse) and (orientation: landscape) and (max-height: 500px)');
+  /** Same test as the rotate screen in styles.css: a phone held upright. */
+  private upright = window.matchMedia('(hover: none) and (pointer: coarse) and (orientation: portrait) and (max-width: 600px)');
   readonly menus: Menus;
   readonly online: Online;
   private menuScene: MenuScene;
@@ -59,10 +59,10 @@ export class App {
     this.hud = new Hud(ui);
     this.touch = new TouchControls(ui, this.input);
     this.input.onTouchActive = () => document.body.classList.add('touch');
-    // phones are played upright: a sideways phone gets a "turn it back" screen (shown by CSS)
+    // phones are played sideways: an upright phone gets a "turn it sideways" screen (shown by CSS)
     const rotate = document.createElement('div');
     rotate.className = 'rotate-overlay';
-    rotate.innerHTML = '<div class="ro-phone"></div><b>Turn your phone upright</b><span>Heistmas is played in portrait</span>';
+    rotate.innerHTML = '<div class="ro-phone"></div><b>Turn your phone sideways</b><span>Heistmas is played in landscape</span>';
     ui.appendChild(rotate);
     this.menus = new Menus(ui, this.save, this.board, this.audio, {
       play: () => this.online.play(),
@@ -175,8 +175,8 @@ export class App {
     }
     const st = this.heist?.state;
     const inp = this.input;
-    // turning the phone sideways mid-heist pauses it, like pressing Esc
-    if (this.sideways.matches && this.mode === 'heist' && this.heist && !this.heist.paused && (st === 'play' || st === 'intro' || st === 'crack' || st === 'hack')) this.pause();
+    // turning the phone upright mid-heist pauses it, like pressing Esc
+    if (this.upright.matches && this.mode === 'heist' && this.heist && !this.heist.paused && (st === 'play' || st === 'intro' || st === 'crack' || st === 'hack')) this.pause();
     if (inp.touchActive) {
       const playing = this.mode === 'heist' && !!this.heist && !this.heist.paused && this.menus.active == null && (st === 'play' || st === 'ready' || st === 'zip' || st === 'failing' || st === 'crack' || st === 'hack');
       this.touch.update(playing && !document.querySelector('.hud.cine'), !!document.querySelector('.hud .weapon.show'));
@@ -243,10 +243,10 @@ export class App {
     void el
       .requestFullscreen?.()
       .then(() => {
-        // phones: hold the screen upright while fullscreen (Android allows this; iPhone ignores it)
+        // phones: hold the screen sideways while fullscreen (Android allows this; iPhone ignores it)
         if (this.input.touchActive) {
           const o = screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> };
-          void o?.lock?.('portrait').catch(() => {});
+          void o?.lock?.('landscape').catch(() => {});
         }
         // In fullscreen, Chrome lets games capture Ctrl+W & friends.
         const kb = (navigator as Navigator & { keyboard?: { lock?: (keys?: string[]) => Promise<void> } }).keyboard;

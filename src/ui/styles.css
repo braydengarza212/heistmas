@@ -2849,9 +2849,9 @@ table.lb tr.podium td {
 }
 
 /* ------------------------------------------------------------ phones
-   Phones are played upright: sizing for narrow screens. Positions that
-   only suit portrait follow below. */
-@media (max-width: 600px) {
+   Shared sizing for small screens: phones in portrait (narrow) and in
+   landscape (short). Positions that only suit portrait follow below. */
+@media (max-width: 600px), (max-height: 500px) {
   /* main menu */
   .menu-main {
     padding-left: 20px;
@@ -3245,6 +3245,40 @@ table.lb tr.podium td {
   }
 }
 
+/* Phones in landscape: keep the menu clear of the badge and the footer. */
+@media (max-height: 500px) {
+  .menu-main {
+    padding-left: 32px;
+  }
+  .logo h1 {
+    font-size: clamp(40px, 11vh, 60px);
+  }
+  .logo .tagline {
+    display: none;
+  }
+  .btn-stack {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    width: min(440px, 60vw);
+  }
+  .btn-stack .btn.primary {
+    grid-column: 1 / -1;
+  }
+  .btn {
+    font-size: 16px;
+    padding: 6px 16px 8px;
+  }
+  .btn.primary {
+    font-size: 21px;
+  }
+  .objective {
+    max-width: 34vw;
+  }
+  .race {
+    top: 70px;
+  }
+}
 
 /* No keyboard on touch-only devices: the key list just takes up room. */
 @media (hover: none) and (pointer: coarse) {
@@ -3421,9 +3455,65 @@ body.touch .prompt {
 body.touch .camlock {
   bottom: 284px;
 }
+/* landscape phones: lower and tighter */
+@media (max-height: 500px) {
+  .tc-zone {
+    bottom: 60px;
+    height: 60%;
+    width: 45%;
+  }
+  .tc-jump {
+    bottom: 70px;
+    width: 70px;
+    height: 70px;
+  }
+  .tc-dive {
+    right: 96px;
+    bottom: 66px;
+  }
+  .tc-use {
+    bottom: 150px;
+  }
+  .tc-run {
+    right: 94px;
+    bottom: 136px;
+  }
+  .tc-fire {
+    right: 160px;
+    bottom: 120px;
+  }
+  .tc-cam {
+    right: 166px;
+    bottom: 190px;
+  }
+  body.touch .prompt {
+    bottom: 90px;
+  }
+  /* the action buttons own the lower right: lift the loot under the stars */
+  body.touch .loot {
+    top: 74px;
+    bottom: auto;
+  }
+  body.touch .race {
+    top: 140px;
+  }
+  body.touch .pot {
+    right: auto;
+    left: 12px;
+    bottom: auto;
+    top: calc(12px + var(--obj-h, 80px) + 30px);
+    transform-origin: left top;
+  }
+  /* pause sits just right of the timer */
+  .tc-pause {
+    top: 12px;
+    left: calc(50% + 64px);
+    margin-left: 0;
+  }
+}
 
-/* ------------------------------------------------------------ phones held sideways
-   The game is played upright on phones: cover the screen and ask to rotate. */
+/* ------------------------------------------------------------ phones held upright
+   The game is played sideways on phones: cover the screen and ask to rotate. */
 .rotate-overlay {
   position: fixed;
   inset: 0;
@@ -3432,7 +3522,8 @@ body.touch .camlock {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 14px;
+  gap: 18px;
+  padding: 24px;
   background: radial-gradient(ellipse at center, #1c1650, #070a1c);
   color: #fff;
   text-align: center;
@@ -3456,10 +3547,10 @@ body.touch .camlock {
   opacity: 0.85;
 }
 @keyframes ro-turn {
-  0%, 30% { transform: rotate(-90deg); }
-  60%, 100% { transform: rotate(0deg); }
+  0%, 30% { transform: rotate(0deg); }
+  60%, 100% { transform: rotate(90deg); }
 }
-@media (hover: none) and (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+@media (hover: none) and (pointer: coarse) and (orientation: portrait) and (max-width: 600px) {
   .rotate-overlay {
     display: flex;
   }
