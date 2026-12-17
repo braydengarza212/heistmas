@@ -150,6 +150,7 @@ export class Heist {
   private frozenToastT = 0;
   /** Q toggles: robber always faces where the camera points */
   private camLock = false;
+  private camLockStarted = false;
   /** Shared world (online only). */
   private net: GameClient | null = null;
   private remote: RemotePlayers | null = null;
@@ -701,7 +702,15 @@ export class Heist {
         }
       }
     }
-    // camera lock (Q): the robber faces straight ahead of the camera
+    // camera lock (Q): the robber faces straight ahead of the camera.
+    // On touch screens it starts on, since steering and looking share thumbs.
+    if (this.state === 'play' && !this.camLockStarted) {
+      this.camLockStarted = true;
+      if (this.deps.input.touchActive) {
+        this.camLock = true;
+        this.hud.setCamLock(true);
+      }
+    }
     if (this.state === 'play' && this.deps.input.lockPressed) {
       this.camLock = !this.camLock;
       this.hud.setCamLock(this.camLock);

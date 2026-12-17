@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Heistmas · phone preview</title>
+    <!--
+      Dev-only: open http://127.0.0.1:5174/tools/phone-preview.html while `npm run dev` runs.
+      Shows the game in a sideways phone frame, in touch mode (?touch), so the mouse acts as a finger.
+      Not part of the build.
+    -->
+    <style>
+      html, body { margin: 0; height: 100%; background: #10131f; color: #cfd6ff; font: 13px system-ui, sans-serif; overflow: hidden; }
+      .bar { position: fixed; top: 0; left: 0; right: 0; height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 12px; }
+      .bar button { background: #262b45; color: #fff; border: 1px solid #3c4470; border-radius: 6px; padding: 5px 10px; cursor: pointer; font: inherit; }
+      .bar button.on { background: #c8162a; border-color: #ff6676; }
+      .bar .sp { flex: 1; }
+      .stage { position: fixed; top: 40px; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; }
+      .phone { position: relative; padding: 14px; border-radius: 42px; background: #000; box-shadow: 0 0 0 2px #333, 0 20px 60px rgba(0,0,0,.6); transform-origin: center; }
+      .phone iframe { display: block; border: 0; border-radius: 30px; background: #070a1c; }
+    </style>
+  </head>
+  <body>
+    <div class="bar">
+      <span>Sideways phone:</span>
+      <button data-w="844" data-h="390">iPhone 14/15 · 844×390</button>
+      <button data-w="932" data-h="430">iPhone Pro Max · 932×430</button>
+      <button data-w="740" data-h="360">Android · 740×360</button>
+      <span class="sp"></span>
+      <button id="reload">Reload game</button>
+    </div>
+    <div class="stage"><div class="phone"><iframe id="game" src="/?touch" allow="fullscreen"></iframe></div></div>
+    <script>
+      const frame = document.getElementById('game');
+      const phone = document.querySelector('.phone');
+      const btns = [...document.querySelectorAll('[data-w]')];
+      let size = JSON.parse(localStorage.getItem('phonePreviewSize') || '{"w":844,"h":390}');
+      function fit() {
+        frame.style.width = size.w + 'px';
+        frame.style.height = size.h + 'px';
+        const s = Math.min((innerWidth - 24) / (size.w + 28), (innerHeight - 64) / (size.h + 28), 1.6);
+        phone.style.transform = `scale(${s})`;
+        btns.forEach((b) => b.classList.toggle('on', +b.dataset.w === size.w));
+      }
+      btns.forEach((b) => b.addEventListener('click', () => {
+        size = { w: +b.dataset.w, h: +b.dataset.h };
+        localStorage.setItem('phonePreviewSize', JSON.stringify(size));
+        fit();
+      }));
+      document.getElementById('reload').addEventListener('click', () => frame.contentWindow.location.reload());
+      addEventListener('resize', fit);
+      fit();
+    </script>
+  </body>
+</html>

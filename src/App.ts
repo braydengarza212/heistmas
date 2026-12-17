@@ -59,6 +59,7 @@ export class App {
     this.hud = new Hud(ui);
     this.touch = new TouchControls(ui, this.input);
     this.input.onTouchActive = () => document.body.classList.add('touch');
+    if (this.input.touchActive) document.body.classList.add('touch');
     // phones are played sideways: an upright phone gets a "turn it sideways" screen (shown by CSS)
     const rotate = document.createElement('div');
     rotate.className = 'rotate-overlay';
@@ -179,7 +180,7 @@ export class App {
     if (this.upright.matches && this.mode === 'heist' && this.heist && !this.heist.paused && (st === 'play' || st === 'intro' || st === 'crack' || st === 'hack')) this.pause();
     if (inp.touchActive) {
       const playing = this.mode === 'heist' && !!this.heist && !this.heist.paused && this.menus.active == null && (st === 'play' || st === 'ready' || st === 'zip' || st === 'failing' || st === 'crack' || st === 'hack');
-      this.touch.update(playing && !document.querySelector('.hud.cine'), !!document.querySelector('.hud .weapon.show'));
+      this.touch.update(playing && !document.querySelector('.hud.cine'), !!document.querySelector('.hud .weapon.show'), !!document.querySelector('.hud .camlock.show'));
       this.hud.showLockHint(null);
     } else if (this.mode === 'heist' && this.heist && !this.heist.paused && (st === 'play' || st === 'ready' || st === 'intro')) {
       if (inp.pointerLocked) this.lockBlockedShownAt = -1;

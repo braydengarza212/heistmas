@@ -3463,28 +3463,28 @@ body.touch .camlock {
     width: 45%;
   }
   .tc-jump {
-    bottom: 70px;
+    bottom: 16px;
     width: 70px;
     height: 70px;
   }
   .tc-dive {
     right: 96px;
-    bottom: 66px;
+    bottom: 12px;
   }
   .tc-use {
-    bottom: 150px;
+    bottom: 96px;
   }
   .tc-run {
     right: 94px;
-    bottom: 136px;
+    bottom: 82px;
   }
   .tc-fire {
     right: 160px;
-    bottom: 120px;
+    bottom: 66px;
   }
   .tc-cam {
     right: 166px;
-    bottom: 190px;
+    bottom: 136px;
   }
   body.touch .prompt {
     bottom: 90px;
@@ -3494,15 +3494,24 @@ body.touch .camlock {
     top: 74px;
     bottom: auto;
   }
+  /* live top 3 sits under the objective (below the zone name) */
   body.touch .race {
-    top: 140px;
+    top: calc(12px + var(--obj-h, 80px) + 6px);
+    left: 12px;
+    right: auto;
+    transform-origin: left top;
   }
+  /* the prize pot (creator fees) sits at the bottom center, between stick and buttons */
   body.touch .pot {
     right: auto;
-    left: 12px;
-    bottom: auto;
-    top: calc(12px + var(--obj-h, 80px) + 30px);
-    transform-origin: left top;
+    left: 50%;
+    bottom: 10px;
+    top: auto;
+    transform: translateX(-50%) scale(0.62);
+    transform-origin: center bottom;
+  }
+  body.touch .hud.online .prompt {
+    bottom: 128px;
   }
   /* pause sits just right of the timer */
   .tc-pause {
@@ -3554,4 +3563,49 @@ body.touch .camlock {
   .rotate-overlay {
     display: flex;
   }
+}
+
+/* touch: the ammo panel is sized to the hearts (width set in Hud.ts) */
+body.touch .weapon {
+  box-sizing: border-box;
+  gap: 6px;
+  overflow: hidden;
+}
+body.touch .weapon > div {
+  min-width: 0;
+}
+body.touch .weapon .w-name {
+  font-size: 11px;
+  letter-spacing: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body.touch .weapon .w-kind {
+  display: none;
+}
+body.touch .weapon .w-ammo {
+  gap: 4px;
+  margin-top: 3px;
+}
+body.touch .weapon .w-ammo span {
+  font-size: 10px;
+  white-space: normal;
+}
+/* touch: the camera starts locked; the Q button shows it instead of the pill */
+body.touch .camlock {
+  display: none !important;
+}
+.tc-cam {
+  display: flex !important;
+}
+.tc-cam.locked {
+  background: rgba(47, 160, 230, 0.88) !important;
+  border-color: #bfeaff !important;
+}
+body.touch .weapon > b {
+  display: none;
+}
+body.touch .weapon {
+  padding: 5px 10px 6px;
 }

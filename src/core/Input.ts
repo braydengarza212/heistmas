@@ -38,15 +38,19 @@ export class Input {
 
   constructor(private canvas: HTMLCanvasElement) {
     canvas.style.touchAction = 'none';
+    // ?touch: start in touch mode and let the mouse act as a finger (for previewing phones on a computer)
+    const forceTouch = new URLSearchParams(location.search).has('touch');
+    if (forceTouch) this.touchActive = true;
+    const isTouch = (e: PointerEvent) => e.pointerType === 'touch' || forceTouch;
     window.addEventListener('pointerdown', (e) => {
-      if (e.pointerType === 'touch' && !this.touchActive) {
+      if (isTouch(e) && !this.touchActive) {
         this.touchActive = true;
         this.onTouchActive?.();
       }
     }, { capture: true });
     // drag on the open screen to look around (the on-screen controls sit above the canvas)
     canvas.addEventListener('pointerdown', (e) => {
-      if (e.pointerType !== 'touch' || this.lookTouch) return;
+      if (!isTouch(e) || this.lookTouch) return;
       this.lookTouch = { id: e.pointerId, x: e.clientX, y: e.clientY };
     });
     window.addEventListener('pointermove', (e) => {

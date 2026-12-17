@@ -141,6 +141,7 @@ export class Hud {
   setWeapon(w: { name: string; kind: string; auto: boolean } | null, ammo = 0, max = 5) {
     const el = this.q('.weapon');
     el.classList.toggle('show', w !== null);
+    this.matchWeaponWidth();
     if (!w) return;
     (el.querySelector('.w-name') as HTMLElement).textContent = w.name;
     (el.querySelector('.w-kind') as HTMLElement).textContent = `${w.kind} · [F] / click${w.auto ? ' (hold)' : ''}`;
@@ -325,6 +326,14 @@ export class Hud {
       this.healthEl.classList.add('hit');
     }
     this.lastHealth = h;
+    this.matchWeaponWidth();
+  }
+
+  /** Touch screens: the ammo panel sits on the hearts, so make it the same width. */
+  private matchWeaponWidth() {
+    const el = this.q('.weapon');
+    const on = document.body.classList.contains('touch') && el.classList.contains('show');
+    el.style.width = on ? `${this.healthEl.offsetWidth}px` : '';
   }
 
   setLoot(value: number, min: number) {
@@ -364,7 +373,9 @@ export class Hud {
     if (sub) (t.querySelector('span') as HTMLElement).textContent = sub;
     this.toasts.prepend(t);
     this.toastList.push(t);
-    while (this.toastList.length > 3) {
+    // phones have room for one banner: the newest replaces the last
+    const maxToasts = document.body.classList.contains('touch') ? 1 : 3;
+    while (this.toastList.length > maxToasts) {
       const old = this.toastList.shift()!;
       old.remove();
     }

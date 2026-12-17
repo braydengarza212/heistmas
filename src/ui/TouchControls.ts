@@ -82,8 +82,9 @@ export class TouchControls {
     this.el.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
-  /** Called every frame. `weapon` shows the fire and camera-lock buttons. */
-  update(visible: boolean, weapon: boolean) {
+  /** Called every frame. `weapon` shows the fire button; `camLocked` lights the Q button. */
+  update(visible: boolean, weapon: boolean, camLocked = false) {
+    this.camBtn.classList.toggle('locked', camLocked);
     if (visible !== this.visible) {
       this.visible = visible;
       this.el.classList.toggle('show', visible);
