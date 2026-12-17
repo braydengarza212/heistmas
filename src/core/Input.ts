@@ -24,8 +24,48 @@ export class Input {
   /** Gesture-backed requests the browser refused in a row; only repeated refusals mean "no lock here". */
   private lockFailures = 0;
   private lastUnlockAt = -1e9;
+  /**
+   * Set once the player touches the screen: there is no cursor to lock, the
+   * on-screen controls drive the game, and a finger dragged across the free
+   * part of the screen turns the camera.
+   */
+  touchActive = false;
+  onTouchActive: (() => void) | null = null;
+  /** Analog stick from the on-screen controls, each axis -1..1 (y is forward). */
+  stickX = 0;
+  stickY = 0;
+  private lookTouch: { id: number; x: number; y: number } | null = null;
 
   constructor(private canvas: HTMLCanvasElement) {
+    canvas.style.touchAction = 'none';
+    window.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch' && !this.touchActive) {
+        this.touchActive = true;
+        this.onTouchActive?.();
+      }
+    }, { capture: true });
+    // drag on the open screen to look around (the on-screen controls sit above the canvas)
+    canvas.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'touch' || this.lookTouch) return;
+      this.lookTouch = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    });
+    window.addEventListener('pointermove', (e) => {
+      const t = this.lookTouch;
+      if (!t || e.pointerId !== t.id) return;
+      if (this.gameplayActive) {
+        // a finger covers less ground than a mouse: scale it up a little
+        this.mouseDX += (e.clientX - t.x) * 1.6;
+        this.mouseDY += (e.clientY - t.y) * 1.6;
+      }
+      t.x = e.clientX;
+      t.y = e.clientY;
+    });
+    const endLook = (e: PointerEvent) => {
+      if (this.lookTouch && e.pointerId === this.lookTouch.id) this.lookTouch = null;
+    };
+    window.addEventListener('pointerup', endLook);
+    window.addEventListener('pointercancel', endLook);
+
     window.addEventListener('keydown', (e) => this.onKeyDown(e), { capture: true });
     window.addEventListener('keyup', (e) => this.onKeyUp(e), { capture: true });
     window.addEventListener('blur', () => this.reset());
@@ -109,11 +149,26 @@ export class Input {
     this.down.clear();
     this.mouseDown = [false, false, false];
     this.dragging = false;
+    this.stickX = 0;
+    this.stickY = 0;
+    this.lookTouch = null;
+  }
+
+  /** On-screen buttons press and release keys exactly as the keyboard does. */
+  pressKey(code: string) {
+    if (this.down.has(code)) return;
+    this.down.add(code);
+    this.pressed.add(code);
+  }
+  releaseKey(code: string) {
+    if (!this.down.has(code)) return;
+    this.down.delete(code);
+    this.released.add(code);
   }
 
   /** fromGesture: called from a click. Only those failures mean "unsupported here". */
   requestPointerLock(fromGesture = false) {
-    if (this.pointerLocked) return;
+    if (this.pointerLocked || this.touchActive) return;
     if (performance.now() < this.lockPendingUntil) return;
     // A second request while one is pending can make the browser grant and
     // then drop the lock, which reads as the player pressing Esc.
@@ -185,10 +240,12 @@ export class Input {
 
   // ---- Game-level bindings ----
   get moveX() {
-    return (this.isDown('KeyD', 'ArrowRight') ? 1 : 0) - (this.isDown('KeyA', 'ArrowLeft') ? 1 : 0);
+    const keys = (this.isDown('KeyD', 'ArrowRight') ? 1 : 0) - (this.isDown('KeyA', 'ArrowLeft') ? 1 : 0);
+    return keys !== 0 ? keys : this.stickX;
   }
   get moveY() {
-    return (this.isDown('KeyW', 'ArrowUp') ? 1 : 0) - (this.isDown('KeyS', 'ArrowDown') ? 1 : 0);
+    const keys = (this.isDown('KeyW', 'ArrowUp') ? 1 : 0) - (this.isDown('KeyS', 'ArrowDown') ? 1 : 0);
+    return keys !== 0 ? keys : this.stickY;
   }
   get sprint() {
     return this.isDown('ShiftLeft', 'ShiftRight');

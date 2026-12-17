@@ -3,6 +3,19 @@ import { Physics, G } from './physics';
 import { clamp, damp, dampVec3, noise1 } from '../core/math';
 import { CHAR_SCALE as K } from './scale';
 
+/**
+ * The game's field-of-view values are vertical and tuned for wide screens.
+ * On a tall phone screen that leaves a very thin view to the sides (62° tall
+ * is only ~31° wide at 9:19.5), so widen it as the screen gets taller,
+ * capped so the picture does not bend too much.
+ */
+function portraitFov(fov: number, aspect: number) {
+  if (!(aspect > 0) || aspect >= 0.9) return fov;
+  const scale = Math.min(0.9 / aspect, 1.75);
+  const widened = (2 * Math.atan(Math.tan((fov * Math.PI) / 360) * scale) * 180) / Math.PI;
+  return Math.min(widened, 92);
+}
+
 /** Third-person orbit camera with smoothing, collision avoidance and shake. */
 export class CameraRig {
   readonly camera: THREE.PerspectiveCamera;
@@ -154,7 +167,8 @@ export class CameraRig {
     this.camera.lookAt(look);
     if (this.shakeEnabled && this.trauma > 0) this.camera.rotateZ(noise1(this.t * 19 + 7) * 0.05 * this.trauma * this.trauma);
 
-    const targetFov = this.fovOverride ?? 62 + (sprinting ? 6 : 0) + (diving ? 7 : 0);
+    const baseFov = this.fovOverride ?? 62 + (sprinting ? 6 : 0) + (diving ? 7 : 0);
+    const targetFov = portraitFov(baseFov, this.camera.aspect);
     this.fov = this.fovOverride !== null ? damp(this.fov, targetFov, 14, dt) : damp(this.fov, targetFov, 5, dt);
     if (Math.abs(this.camera.fov - this.fov) > 0.01) {
       this.camera.fov = this.fov;

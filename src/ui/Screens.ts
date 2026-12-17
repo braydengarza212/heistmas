@@ -198,7 +198,7 @@ export class Menus {
        </div>
        <div class="menu-badge panel"></div>
        <button class="coin-strip" data-act="coin"><span class="cs-tag">$HEISTMAS</span><span class="cs-text">A memecoin launched on pump.fun</span><span class="cs-ca"></span><span class="cs-more">How the prize pot works →</span></button>
-       <div class="menu-footer">Free to play · no purchase needed to play or win · v1.1 &nbsp;|&nbsp; Best with mouse &amp; keyboard</div>`,
+       <div class="menu-footer">Free to play · no purchase needed to play or win · v1.1 <span class="keys-only"> &nbsp;|&nbsp; Best with mouse &amp; keyboard</span></div>`,
     );
     this.wire(main);
 
@@ -216,7 +216,7 @@ export class Menus {
           <button class="btn" data-act="settings">SETTINGS</button>
           <button class="btn" data-act="quit">QUIT TO MENU</button>
         </div>
-        <div class="controls-table">
+        <div class="controls-table keys-only">
           <kbd>W A S D</kbd><span>Move (arrow keys work too)</span>
           <kbd>Mouse</kbd><span>Look around · wheel to zoom</span>
           <kbd>Space</kbd><span>Jump (hold for higher)</span>
@@ -224,6 +224,15 @@ export class Menus {
           <kbd>Ctrl / C / RMB</kbd><span>Dive in the air · slide on the ground · bonk penguins</span>
           <kbd>E</kbd><span>Interact: crack vaults, hack terminals, open vents</span>
           <kbd>Esc</kbd><span>Pause</span>
+        </div>
+        <div class="controls-table touch-only">
+          <kbd>Left stick</kbd><span>Move (touch anywhere on the lower left)</span>
+          <kbd>Swipe</kbd><span>Drag anywhere else on the screen to look around</span>
+          <kbd>JUMP</kbd><span>Jump (hold for higher)</span>
+          <kbd>RUN</kbd><span>Sprint on or off (noisy!)</span>
+          <kbd>DIVE</kbd><span>Dive in the air · slide on the ground · bonk penguins</span>
+          <kbd>E</kbd><span>Interact: crack vaults, hack terminals, open vents</span>
+          <kbd>❚❚</kbd><span>Pause</span>
         </div></div>`,
     );
     this.wire(pause);

@@ -2847,3 +2847,646 @@ table.lb tr.podium td {
   width: 36px;
   height: 36px;
 }
+
+/* ------------------------------------------------------------ phones
+   Shared sizing for small screens: phones in portrait (narrow) and in
+   landscape (short). Positions that only suit portrait follow below. */
+@media (max-width: 600px), (max-height: 500px) {
+  /* main menu */
+  .menu-main {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+  .logo {
+    margin-bottom: 16px;
+  }
+  .logo h1 {
+    font-size: clamp(44px, 13vw, 64px);
+    -webkit-text-stroke-width: 3px;
+    filter: drop-shadow(0 6px 0 var(--red-dark)) drop-shadow(0 12px 18px rgba(0, 0, 0, 0.55));
+  }
+  .logo .ticker {
+    margin-top: 10px;
+    padding: 4px 14px 6px;
+    border-width: 3px;
+    font-size: 17px;
+  }
+  .logo .tagline {
+    margin-top: 10px;
+    font-size: 15px;
+  }
+  .btn-stack {
+    gap: 9px;
+    width: min(300px, 100%);
+  }
+  .btn {
+    font-size: 19px;
+    padding: 9px 18px 10px;
+    border-width: 3px;
+    border-radius: 18px;
+    white-space: nowrap;
+    box-shadow: 0 5px 0 rgba(0, 0, 0, 0.35);
+  }
+  .btn.primary {
+    font-size: 25px;
+  }
+  .btn .ico {
+    width: 22px;
+    height: 22px;
+    margin-right: 8px;
+    vertical-align: -4px;
+  }
+  .btn.small {
+    font-size: 15px;
+    padding: 6px 12px 8px;
+  }
+  .btn:hover,
+  .btn:focus-visible {
+    transform: none;
+  }
+  .menu-footer {
+    left: 16px;
+    right: 16px;
+    bottom: 10px;
+    font-size: 11px;
+  }
+  .menu-badge {
+    right: 12px;
+    top: 12px;
+    padding: 6px 12px;
+    font-size: 13px;
+    border-width: 3px;
+    border-radius: 16px;
+  }
+  .menu-badge b {
+    font-size: 17px;
+  }
+  .menu-badge.live {
+    min-width: 0;
+  }
+  .menu-badge .mb-pot b {
+    font-size: 24px;
+  }
+
+  /* in-game HUD */
+  .panel {
+    border-width: 3px;
+    border-radius: 16px;
+  }
+  .objective {
+    left: 12px;
+    top: 12px;
+    padding: 8px 12px 10px;
+  }
+  .objective .tag {
+    top: -11px;
+    left: 10px;
+    font-size: 11px;
+    padding: 2px 8px;
+    border-width: 2px;
+  }
+  .objective .title {
+    font-size: 17px;
+    margin-top: 4px;
+  }
+  .objective .hint {
+    font-size: 12px;
+    margin-top: 3px;
+  }
+  .zone-label {
+    left: 14px;
+    top: calc(12px + var(--obj-h, 80px) + 8px);
+    font-size: 12px;
+  }
+  .timer {
+    top: 12px;
+    padding: 3px 12px 5px;
+    font-size: 24px;
+    gap: 6px;
+  }
+  .timer svg {
+    width: 20px;
+    height: 20px;
+  }
+  .wanted {
+    top: 12px;
+    right: 12px;
+    padding: 6px 8px 4px;
+  }
+  .wanted .stars {
+    gap: 3px;
+  }
+  .wanted .star {
+    width: 24px;
+    height: 24px;
+  }
+  .wanted .label {
+    font-size: 11px;
+    letter-spacing: 1px;
+    min-height: 13px;
+    margin-top: 2px;
+  }
+  .health {
+    left: 12px;
+    bottom: 12px;
+    padding: 6px 8px;
+    gap: 3px;
+    flex-wrap: wrap;
+    max-width: 44vw;
+  }
+  .health svg {
+    width: 22px;
+    height: 22px;
+  }
+  .loot {
+    right: 12px;
+    bottom: 12px;
+    min-width: 0;
+    padding: 6px 12px 8px 8px;
+    gap: 8px;
+  }
+  .loot .sack {
+    width: 34px;
+    height: 34px;
+  }
+  .loot .amount {
+    font-size: 22px;
+  }
+  .loot .bar {
+    width: 100px;
+    height: 8px;
+    margin-top: 5px;
+    border-width: 1px;
+  }
+  .loot .sub {
+    font-size: 10px;
+    max-width: 120px;
+  }
+  .weapon {
+    left: 12px;
+    bottom: 66px;
+    padding: 5px 10px 6px 8px;
+  }
+  .weapon b {
+    font-size: 18px;
+  }
+  .prompt {
+    bottom: 84px;
+    padding: 6px 14px;
+    font-size: 16px;
+    max-width: 90vw;
+  }
+  .prompt kbd {
+    font-size: 14px;
+  }
+  .camlock {
+    bottom: 70px;
+  }
+  .toasts {
+    top: 64px;
+    width: 88vw;
+  }
+  .toast {
+    padding: 5px 14px 7px;
+    border-width: 3px;
+    border-radius: 14px;
+  }
+  .toast b {
+    font-size: 17px;
+  }
+  .toast span {
+    font-size: 12px;
+  }
+  .floater {
+    font-size: 18px;
+  }
+  .title-card {
+    width: 92vw;
+  }
+  .title-card h1 {
+    font-size: clamp(34px, 11vw, 56px);
+    -webkit-text-stroke-width: 2px;
+    text-shadow:
+      0 5px 0 var(--red-dark),
+      0 10px 20px rgba(0, 0, 0, 0.6);
+  }
+  .title-card p {
+    font-size: 15px;
+  }
+  .title-card .skip {
+    margin-top: 14px;
+    font-size: 12px;
+  }
+  .stage-banner {
+    top: 22%;
+    padding: 6px 16px 9px;
+    max-width: 90vw;
+  }
+  .stage-banner .sb-num {
+    font-size: 11px;
+  }
+  .stage-banner .sb-name {
+    font-size: 22px;
+  }
+  .stage-banner.announce {
+    width: max-content;
+    max-width: 92vw;
+  }
+  .stage-banner .sb-sub {
+    font-size: 13px !important;
+    line-height: 1.35;
+  }
+  .lock-hint {
+    top: 64%;
+    width: max-content;
+    max-width: 80vw;
+    text-align: center;
+    font-size: 15px;
+    padding: 8px 14px;
+  }
+  .controls-hint {
+    bottom: 64px;
+    max-width: 94vw;
+    white-space: normal;
+    text-align: center;
+    font-size: 11px;
+    line-height: 1.7;
+    padding: 6px 10px;
+  }
+  .pot {
+    right: 12px;
+    bottom: 76px;
+    transform: scale(0.62);
+    transform-origin: right bottom;
+  }
+  .race {
+    right: 12px;
+    transform: scale(0.7);
+    transform-origin: right top;
+  }
+}
+
+/* Phones in portrait: the top of the screen is too narrow for the
+   objective, timer and stars side by side, so the objective drops below. */
+@media (max-width: 600px) {
+  .menu-main {
+    justify-content: flex-start;
+    padding-top: 92px;
+  }
+  .timer {
+    left: 12px;
+    transform: none;
+  }
+  .objective {
+    top: 66px;
+    right: 12px;
+    max-width: none;
+  }
+  .zone-label {
+    top: calc(66px + var(--obj-h, 80px) + 8px);
+  }
+  .toasts {
+    top: calc(66px + var(--obj-h, 80px) + 34px);
+  }
+  .race {
+    top: calc(66px + var(--obj-h, 80px) + 30px);
+  }
+  .stage-banner {
+    top: calc(66px + var(--obj-h, 80px) + 16px);
+  }
+  /* sub-screens */
+  .sheet {
+    padding: 16px 16px 18px;
+    max-height: 92vh;
+  }
+  .sheet h2 {
+    font-size: 30px;
+    margin-bottom: 12px;
+  }
+  .sheet h3 {
+    font-size: 18px;
+    margin: 14px 0 8px;
+  }
+  .back-row {
+    margin-top: 16px;
+    flex-wrap: wrap;
+  }
+  .heist-cards {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .heist-card {
+    display: grid;
+    grid-template-columns: 112px 1fr;
+    border-width: 3px;
+    border-radius: 18px;
+  }
+  .heist-card:hover {
+    transform: none;
+  }
+  .heist-card .art {
+    height: auto;
+    min-height: 120px;
+  }
+  .heist-card .info {
+    padding: 10px 12px 12px;
+  }
+  .heist-card .name {
+    font-size: 19px;
+    padding-right: 56px;
+  }
+  .heist-card .desc {
+    font-size: 12px;
+    min-height: 0;
+  }
+  .heist-card .meta {
+    font-size: 12px;
+    margin-top: 6px;
+  }
+  .customize .sheet {
+    max-height: 50vh;
+  }
+  .items {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .item {
+    padding: 6px;
+    border-width: 3px;
+    border-radius: 14px;
+  }
+  .item:hover {
+    transform: none;
+  }
+  .item .swatch {
+    height: 44px;
+    margin-bottom: 5px;
+  }
+  .item .nm {
+    font-size: 12px;
+  }
+  .item .req {
+    font-size: 10px;
+  }
+  .item .lock {
+    top: 13px;
+    width: 26px;
+    height: 26px;
+  }
+  .customize .sheet {
+    max-height: 50vh;
+  }
+  .items {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .item .swatch {
+    height: 44px;
+  }
+}
+
+/* Phones in landscape: keep the menu clear of the badge and the footer. */
+@media (max-height: 500px) {
+  .menu-main {
+    padding-left: 32px;
+  }
+  .logo h1 {
+    font-size: clamp(40px, 11vh, 60px);
+  }
+  .logo .tagline {
+    display: none;
+  }
+  .btn-stack {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    width: min(440px, 60vw);
+  }
+  .btn-stack .btn.primary {
+    grid-column: 1 / -1;
+  }
+  .btn {
+    font-size: 16px;
+    padding: 6px 16px 8px;
+  }
+  .btn.primary {
+    font-size: 21px;
+  }
+  .objective {
+    max-width: 34vw;
+  }
+  .race {
+    top: 70px;
+  }
+}
+
+/* No keyboard on touch-only devices: the key list just takes up room. */
+@media (hover: none) and (pointer: coarse) {
+  .controls-hint {
+    display: none;
+  }
+}
+
+/* ------------------------------------------------------------ touch controls */
+.touch-only {
+  display: none !important;
+}
+body.touch .touch-only {
+  display: grid !important;
+}
+body.touch .keys-only,
+body.touch .controls-hint {
+  display: none !important;
+}
+.touch-ui {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.25s,
+    visibility 0.25s;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.touch-ui.show {
+  opacity: 1;
+  visibility: visible;
+}
+.touch-ui.show .tc-zone,
+.touch-ui.show .tc-btn {
+  pointer-events: auto;
+}
+.tc-zone {
+  position: absolute;
+  left: 0;
+  bottom: 78px;
+  width: 52%;
+  height: 46%;
+  touch-action: none;
+}
+.tc-base {
+  position: absolute;
+  left: 82px;
+  top: calc(100% - 82px);
+  width: 104px;
+  height: 104px;
+  margin: -52px 0 0 -52px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.55);
+  background: rgba(10, 14, 40, 0.35);
+  opacity: 0.55;
+  transition: opacity 0.15s;
+}
+.tc-base.active {
+  opacity: 1;
+}
+.tc-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 48px;
+  height: 48px;
+  margin: -24px 0 0 -24px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #fff, #d9e2ff);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+}
+#ui .tc-btn {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.9);
+  background: rgba(36, 31, 82, 0.72);
+  color: #fff;
+  font-family: var(--display);
+  font-size: 13px;
+  letter-spacing: 0.5px;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35);
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  outline: none;
+  transition:
+    transform 0.08s,
+    background 0.1s;
+}
+.tc-btn.down {
+  transform: scale(0.92);
+  background: rgba(255, 74, 92, 0.85);
+}
+.tc-jump {
+  right: 16px;
+  bottom: 92px;
+  width: 80px;
+  height: 80px;
+  font-size: 16px !important;
+  background: rgba(200, 22, 42, 0.78) !important;
+}
+.tc-jump.down {
+  background: rgba(255, 102, 118, 0.9) !important;
+}
+.tc-dive {
+  right: 108px;
+  bottom: 90px;
+  width: 60px;
+  height: 60px;
+}
+.tc-use {
+  right: 26px;
+  bottom: 186px;
+  width: 62px;
+  height: 62px;
+  font-size: 22px !important;
+  background: rgba(246, 196, 83, 0.82) !important;
+  color: #3a1d00 !important;
+}
+.tc-use.down {
+  background: rgba(255, 225, 140, 0.95) !important;
+}
+.tc-run {
+  right: 104px;
+  bottom: 166px;
+  width: 54px;
+  height: 54px;
+}
+.tc-run.down {
+  background: rgba(47, 209, 127, 0.88);
+}
+.tc-fire,
+.tc-cam {
+  display: none !important;
+}
+.tc-fire.on,
+.tc-cam.on {
+  display: flex !important;
+}
+.tc-fire {
+  right: 28px;
+  bottom: 264px;
+  width: 58px;
+  height: 58px;
+  background: rgba(40, 110, 160, 0.8) !important;
+  color: #e6f7ff !important;
+}
+.tc-cam {
+  right: 102px;
+  bottom: 240px;
+  width: 44px;
+  height: 44px;
+}
+.tc-pause {
+  left: 50%;
+  top: 14px;
+  width: 40px;
+  height: 40px;
+  margin-left: -20px;
+  border-radius: 14px !important;
+  font-size: 12px !important;
+}
+/* keep the "Press E" prompt clear of the stick and buttons */
+body.touch .prompt {
+  bottom: 300px;
+}
+body.touch .camlock {
+  bottom: 284px;
+}
+/* landscape phones: lower and tighter */
+@media (max-height: 500px) {
+  .tc-zone {
+    bottom: 60px;
+    height: 60%;
+    width: 45%;
+  }
+  .tc-jump {
+    bottom: 70px;
+    width: 70px;
+    height: 70px;
+  }
+  .tc-dive {
+    right: 96px;
+    bottom: 66px;
+  }
+  .tc-use {
+    bottom: 150px;
+  }
+  .tc-run {
+    right: 94px;
+    bottom: 136px;
+  }
+  .tc-fire {
+    right: 160px;
+    bottom: 120px;
+  }
+  .tc-cam {
+    right: 166px;
+    bottom: 190px;
+  }
+  body.touch .prompt {
+    bottom: 90px;
+  }
+}

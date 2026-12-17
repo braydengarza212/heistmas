@@ -4,6 +4,7 @@ import { AudioEngine } from './core/Audio';
 import { SaveManager, type Settings } from './core/Save';
 import { createLeaderboard, type ScoreSubmission } from './core/Leaderboard';
 import { Hud } from './ui/Hud';
+import { TouchControls } from './ui/TouchControls';
 import { Menus, type ScreenName } from './ui/Screens';
 import { MenuScene } from './menu/MenuScene';
 import { Heist, RANKS, type HeistResult, type OnlineHooks } from './game/Heist';
@@ -22,6 +23,7 @@ export class App {
   readonly audio = new AudioEngine();
   readonly board = createLeaderboard();
   readonly hud: Hud;
+  private touch: TouchControls;
   readonly menus: Menus;
   readonly online: Online;
   private menuScene: MenuScene;
@@ -53,6 +55,8 @@ export class App {
     ui.id = 'ui';
     container.appendChild(ui);
     this.hud = new Hud(ui);
+    this.touch = new TouchControls(ui, this.input);
+    this.input.onTouchActive = () => document.body.classList.add('touch');
     this.menus = new Menus(ui, this.save, this.board, this.audio, {
       play: () => this.online.play(),
       coin: () => this.online.showCoin(),
@@ -163,8 +167,12 @@ export class App {
       }
     }
     const st = this.heist?.state;
-    if (this.mode === 'heist' && this.heist && !this.heist.paused && (st === 'play' || st === 'ready' || st === 'intro')) {
-      const inp = this.input;
+    const inp = this.input;
+    if (inp.touchActive) {
+      const playing = this.mode === 'heist' && !!this.heist && !this.heist.paused && this.menus.active == null && (st === 'play' || st === 'ready' || st === 'zip' || st === 'failing' || st === 'crack' || st === 'hack');
+      this.touch.update(playing && !document.querySelector('.hud.cine'), !!document.querySelector('.hud .weapon.show'));
+      this.hud.showLockHint(null);
+    } else if (this.mode === 'heist' && this.heist && !this.heist.paused && (st === 'play' || st === 'ready' || st === 'intro')) {
       if (inp.pointerLocked) this.lockBlockedShownAt = -1;
       else if (!inp.pointerLockFailed) this.hud.showLockHint('ask');
       // explain once (for 8 s) that this browser can't lock the cursor

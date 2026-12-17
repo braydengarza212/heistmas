@@ -19,6 +19,9 @@ const CAMS: Record<MenuMode, { pos: THREE.Vector3; look: THREE.Vector3 }> = {
   wide: { pos: new THREE.Vector3(-1.5, 3.4, 11), look: new THREE.Vector3(0.5, 2.8, -3) },
 };
 
+/** On a tall phone screen the customize sheet covers the bottom half, so frame Santa head-on in the top half instead. */
+const CUSTOMIZE_PORTRAIT = { pos: new THREE.Vector3(2.4, 1.5, 8.2), look: new THREE.Vector3(2.4, -0.9, 0.4) };
+
 /** Animated 3D backdrop for the main menu: Santa in front of a giant vault. */
 export class MenuScene {
   readonly scene = new THREE.Scene();
@@ -252,7 +255,7 @@ export class MenuScene {
     this.t += dt;
     sharedTime.value += dt;
     const t = this.t;
-    const cam = CAMS[this.mode];
+    const cam = this.mode === 'customize' && this.camera.aspect < 0.9 ? CUSTOMIZE_PORTRAIT : CAMS[this.mode];
     const target = cam.pos.clone();
     target.x += Math.sin(t * 0.25) * 0.25 + this.mouse.x * (this.mode === 'customize' ? 0.1 : 0.45);
     target.y += Math.sin(t * 0.33) * 0.12 - this.mouse.y * 0.2;
