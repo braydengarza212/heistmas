@@ -20,6 +20,9 @@ primary_region = "iad"
   PAYOUT_MODE = "manual"
   # Players warm up until you press Start round on /admin.html.
   HOST_STARTS_ROUNDS = "true"
+  # The coin: shown on the menu and the prize pot page, with a pump.fun link.
+  TOKEN_MINT = "6vhgq3tY9WPDgRPKqUgL4PvGw8EQV5cA2zW6Q5BLpump"
+  TOKEN_LINKS = "X (@HeistmasFun)|https://x.com/HeistmasFun"
 
 # Accounts, the prize ledger, round history and the winners log live here.
 [mounts]

@@ -197,7 +197,7 @@ export class Menus {
          <button class="btn" data-act="settings"><span class="ico">${ICON.gear}</span>SETTINGS</button>
        </div>
        <div class="menu-badge panel"></div>
-       <button class="coin-strip" data-act="coin"><span class="cs-tag">$HEISTMAS</span><span class="cs-text">A memecoin launched on pump.fun</span><span class="cs-ca"></span><span class="cs-more">How the prize pot works →</span></button>
+       <div class="coin-strip"><button class="cs-main" data-act="coin"><span class="cs-tag">$HEISTMAS</span><span class="cs-text">A memecoin launched on pump.fun</span></button><button class="cs-ca" title="Copy the contract address"></button><a class="cs-x" target="_blank" rel="noopener"></a><button class="cs-more" data-act="coin">How the prize pot works →</button></div>
        <div class="menu-footer">Free to play · no purchase needed to play or win · v1.1 <span class="keys-only"> &nbsp;|&nbsp; Best with mouse &amp; keyboard</span></div>`,
     );
     this.wire(main);
@@ -258,9 +258,28 @@ export class Menus {
       el.classList.remove('live');
       el.innerHTML = `Best score<br><b>${formatMoney(s.bestScore).replace('$', '')}</b><br><span style="font-family:var(--body);font-size:13px;opacity:.85">${s.heistsCompleted} heist${s.heistsCompleted === 1 ? '' : 's'} pulled · ${formatMoney(s.totalLoot)} stolen</span>`;
     }
-    const ca = main.querySelector('.cs-ca') as HTMLElement;
-    const mint = info?.config.token.mint;
-    ca.textContent = mint ? `CA ${mint.slice(0, 4)}…${mint.slice(-4)}` : '';
+    const ca = main.querySelector('.cs-ca') as HTMLButtonElement;
+    const mint = info?.config.token.mint ?? null;
+    if (ca.dataset.mint !== (mint ?? '')) {
+      ca.dataset.mint = mint ?? '';
+      ca.innerHTML = mint ? `<b>CA</b> <code>${mint}</code> <i>COPY</i>` : '';
+      ca.onclick = () => {
+        if (!mint) return;
+        void navigator.clipboard?.writeText(mint).then(() => {
+          const i = ca.querySelector('i');
+          if (i) i.textContent = 'COPIED';
+          setTimeout(() => i && (i.textContent = 'COPY'), 1600);
+        });
+      };
+    }
+    const xa = main.querySelector('.cs-x') as HTMLAnchorElement;
+    const x = info?.config.token.links.find((l) => /^https:\/\/(www\.)?(x|twitter)\.com\//i.test(l.url));
+    if (x) {
+      const handle = x.url.replace(/^https:\/\/(www\.)?(x|twitter)\.com\//i, '').split(/[/?#]/)[0];
+      xa.href = x.url;
+      xa.textContent = handle ? `𝕏 @${handle}` : '𝕏';
+      xa.style.display = '';
+    } else xa.style.display = 'none';
     (main.querySelector('.coin-strip') as HTMLElement).style.display = info ? '' : 'none';
   }
 

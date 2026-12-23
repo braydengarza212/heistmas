@@ -1820,13 +1820,71 @@ input[type='text'] {
   font-weight: 400;
   font-size: 15px;
 }
+.coin-strip {
+  cursor: default;
+  flex-wrap: wrap;
+  row-gap: 6px;
+  max-width: calc(100vw - 32px);
+  box-sizing: border-box;
+}
+.coin-strip > * {
+  white-space: nowrap;
+}
+/* not enough room for one line: centre it and let the CA + X drop to a second row */
+@media (max-width: 1250px) {
+  .coin-strip {
+    left: 16px;
+    right: 16px;
+    margin: 0 auto;
+    width: max-content;
+    transform: none;
+    justify-content: center;
+    border-radius: 24px;
+  }
+  .coin-strip:hover {
+    transform: scale(1.02);
+  }
+  .cs-text {
+    display: none !important;
+  }
+}
+.coin-strip > button,
+.coin-strip > a {
+  all: unset;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+}
 .cs-ca {
+  font-size: 13px;
+  gap: 6px !important;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+}
+.cs-ca code {
   font-family: ui-monospace, monospace;
   font-size: 13px;
-  opacity: 0.85;
+  user-select: all;
+}
+.cs-ca i {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 800;
+  color: #4dffa0;
+}
+.cs-ca:hover {
+  background: rgba(255, 255, 255, 0.22);
 }
 .cs-ca:empty {
-  display: none;
+  display: none !important;
+}
+.cs-x {
+  font-weight: 700;
+}
+.cs-x:hover {
+  color: #4dffa0;
 }
 .cs-more {
   color: #4dffa0;
