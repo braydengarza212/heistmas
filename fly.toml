@@ -1,0 +1,50 @@
+# Heistmas on Fly.io: the game website + game server in one machine.
+#   fly launch --copy-config --no-deploy   (first time: creates the app)
+#   fly volumes create heistmas_data --size 1 --region iad
+#   fly secrets set ADMIN_TOKEN=... (and the rest of your secret settings)
+#   fly deploy
+app = "heistmas"
+primary_region = "iad"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  NODE_ENV = "production"
+  PORT = "8080"
+  HOST = "0.0.0.0"
+  DATA_DIR = "/data"
+  # Fly's proxy sits in front of the app: use the real visitor IP for per-IP limits
+  TRUST_PROXY = "true"
+
+# Accounts, the prize ledger, round history and the winners log live here.
+[mounts]
+  source = "heistmas_data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # Rounds run around the clock and players hold websockets: never sleep.
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [http_service.concurrency]
+    type = "connections"
+    soft_limit = 2000
+    hard_limit = 5000
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/api/health"
+    interval = "15s"
+    timeout = "5s"
+    grace_period = "30s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"
+
+# A little swap so short memory spikes don't kill the server.
+swap_size_mb = 512
