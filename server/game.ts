@@ -95,11 +95,15 @@ export class Game {
   }
 
   // ------------------------------------------------------------- lifecycle
+  /** Host-started rounds: when the results break ends and the next warm-up opens. */
+  private nextHeldAt: number | null = null;
+
   start() {
     const now = Date.now();
     const id = this.store.rounds.data.lastRoundId + 1;
     const startsAt = now + Math.min(this.cfg.intermissionSeconds, 20) * 1000;
     this.round = this.makeRound(id, 'waiting', startsAt);
+    if (this.cfg.hostStart) this.round.held = true;
     this.treasury.currentRound = id;
     this.timers.push(setInterval(() => this.tick(), 200));
     this.timers.push(setInterval(() => this.flushStandings(), 1000));
@@ -129,19 +133,35 @@ export class Game {
   private tick() {
     const now = Date.now();
     const r = this.round;
-    if (r.phase === 'waiting' && now >= r.startsAt) {
+    if (r.phase === 'waiting' && !r.held && now >= r.startsAt) {
       r.phase = 'live';
       this.log(`round ${r.id} live`);
       this.broadcast({ t: 'round', round: r });
     } else if (r.phase === 'live' && now >= r.endsAt) {
       r.phase = 'settling';
-      r.nextStartsAt = r.endsAt + this.cfg.intermissionSeconds * 1000;
+      if (this.cfg.hostStart) {
+        // the next round opens as a warm-up after the results break; the host starts it
+        this.nextHeldAt = r.endsAt + this.cfg.intermissionSeconds * 1000;
+        r.nextStartsAt = null;
+      } else r.nextStartsAt = r.endsAt + this.cfg.intermissionSeconds * 1000;
       this.broadcast({ t: 'round', round: r });
       const id = r.id;
       setTimeout(() => {
         this.runs.clear();
         this.settling = this.settle(id).finally(() => (this.settling = null));
       }, SETTLE_GRACE_MS);
+    } else if (this.cfg.hostStart && r.phase === 'results' && this.nextHeldAt !== null && now >= this.nextHeldAt && !this.settling) {
+      this.nextHeldAt = null;
+      this.round = this.makeRound(r.id + 1, 'waiting', now);
+      this.round.held = true;
+      this.entries.clear();
+      this.runs.clear();
+      this.participants.clear();
+      this.standingsDirty = true;
+      this.treasury.currentRound = this.round.id;
+      this.log(`round ${this.round.id}: warm-up until the host starts it`);
+      this.broadcast({ t: 'round', round: this.round });
+      this.queuePot({ t: 'pot', pot: this.treasury.state() });
     } else if ((r.phase === 'settling' || r.phase === 'results') && r.nextStartsAt !== null && now >= r.nextStartsAt) {
       this.round = this.makeRound(r.id + 1, 'live', r.nextStartsAt);
       this.entries.clear();
@@ -153,6 +173,21 @@ export class Game {
       this.broadcast({ t: 'round', round: this.round });
       this.queuePot({ t: 'pot', pot: this.treasury.state() });
     }
+  }
+
+  /** The host starts the warm-up round: everyone loads in and GO comes after `countdownSeconds`. */
+  hostStartRound(countdownSeconds: number) {
+    const r = this.round;
+    if (!this.cfg.hostStart) throw new Error('Host-started rounds are off (HOST_STARTS_ROUNDS).');
+    if (r.phase !== 'waiting' || !r.held) throw new Error(r.phase === 'live' ? `Round ${r.id} is already running.` : r.phase === 'waiting' ? `Round ${r.id} is already starting.` : 'The last round is still finishing. Try again in a few seconds.');
+    const startsAt = Date.now() + Math.round(Math.max(12, Math.min(120, countdownSeconds)) * 1000);
+    r.held = false;
+    r.startsAt = startsAt;
+    r.endsAt = startsAt + this.cfg.roundSeconds * 1000;
+    r.lateJoinUntil = startsAt + this.cfg.lateJoinSeconds * 1000;
+    this.log(`round ${r.id}: started by the host, GO in ${Math.round((startsAt - Date.now()) / 1000)}s · ${this.online()} online`);
+    this.broadcast({ t: 'round', round: r });
+    return r;
   }
 
   private ranked() {
@@ -252,6 +287,7 @@ export class Game {
       houseCutPercent: this.cfg.houseCutPercent,
       roundSeconds: this.cfg.roundSeconds,
       intermissionSeconds: this.cfg.intermissionSeconds,
+      hostStart: this.cfg.hostStart,
       lateJoinSeconds: this.cfg.lateJoinSeconds,
       capacity: this.cfg.maxPlayersPerServer,
       serverCount: this.rooms.length,

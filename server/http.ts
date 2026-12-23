@@ -176,7 +176,21 @@ export function createHttp(deps: { cfg: Config; game: Game; accounts: Accounts; 
         .slice()
         .reverse()
         .map((w) => ({ ...w, sol: w.lamports / 1e9, proof: tx(w.signature) }));
-      return json(res, 200, { cluster: cfg.cluster, dryRun: cfg.dryRun && cfg.payoutMode !== 'manual', payoutMode: cfg.payoutMode, potLamports: treasury.potLamports(), winners: list });
+      return json(res, 200, { cluster: cfg.cluster, dryRun: cfg.dryRun && cfg.payoutMode !== 'manual', payoutMode: cfg.payoutMode, potLamports: treasury.potLamports(), hostStart: cfg.hostStart, round: game.round, online: game.online(), now: Date.now(), winners: list });
+    }
+    if (req.method === 'POST' && path === '/api/admin/start-round') {
+      if (!cfg.adminToken || bearer(req) !== cfg.adminToken) return json(res, 401, { error: 'auth' });
+      let body: Record<string, unknown>;
+      try {
+        body = await readBody(req);
+      } catch {
+        return json(res, 400, { error: 'bad-request', message: 'Bad request.' });
+      }
+      try {
+        return json(res, 200, { round: game.hostStartRound(Number(body.countdown) || 20) });
+      } catch (e) {
+        return json(res, 400, { error: 'bad-request', message: (e as Error).message });
+      }
     }
     if (req.method === 'POST' && (path === '/api/admin/pot' || path === '/api/admin/mark-paid')) {
       if (!cfg.adminToken || bearer(req) !== cfg.adminToken) return json(res, 401, { error: 'auth' });

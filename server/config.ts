@@ -107,6 +107,8 @@ export const config = {
   chainMode: chainMode as 'mock' | 'live',
   /** manual = a fixed pot you set on /admin.html; you pay winners yourself and mark them paid there. */
   payoutMode: payoutMode as 'auto' | 'manual',
+  /** Rounds wait in warm-up until the host presses Start on /admin.html. */
+  hostStart: bool('HOST_STARTS_ROUNDS', false),
   /** Starting pot per round in manual mode (change it any time on /admin.html). */
   manualPotLamports: sol('MANUAL_POT_SOL', 0),
   cluster: cluster as 'mainnet-beta' | 'devnet',

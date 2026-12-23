@@ -40,6 +40,8 @@ export interface RoundState {
   lateJoinUntil: number;
   /** When the following round goes live (known once this one ends). */
   nextStartsAt: number | null;
+  /** Warm-up: this round waits for the host to start it (startsAt means nothing yet). */
+  held?: boolean;
 }
 
 export interface PotState {
@@ -145,6 +147,8 @@ export interface PublicConfig {
   houseCutPercent: number;
   roundSeconds: number;
   intermissionSeconds: number;
+  /** The host starts every prize round by hand; players warm up until then. */
+  hostStart?: boolean;
   lateJoinSeconds: number;
   capacity: number;
   serverCount: number;

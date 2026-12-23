@@ -251,7 +251,7 @@ export class Menus {
       const usd = pot.solUsd ? ` <small>≈ $${Math.round((payable / LAMPORTS_PER_SOL) * pot.solUsd).toLocaleString('en-US')}</small>` : '';
       const r = info.round;
       const now = info.now + (Date.now() - this.infoAt(info));
-      const left = r.phase === 'live' ? `${formatTimeMs(Math.max(0, r.endsAt - now)).replace(/\.\d+$/, '')} left in round ${r.id}` : r.phase === 'waiting' ? `Round ${r.id} starts in ${formatTimeMs(Math.max(0, r.startsAt - now)).replace(/\.\d+$/, '')}` : `Round ${r.id + 1} starts in ${formatTimeMs(Math.max(0, (r.nextStartsAt ?? now) - now)).replace(/\.\d+$/, '')}`;
+      const left = r.held ? `Warm-up · the host starts round ${r.id} soon` : r.phase !== 'live' && r.phase !== 'waiting' && r.nextStartsAt === null ? `Round ${r.id} is over · the host starts the next one` : r.phase === 'live' ? `${formatTimeMs(Math.max(0, r.endsAt - now)).replace(/\.\d+$/, '')} left in round ${r.id}` : r.phase === 'waiting' ? `Round ${r.id} starts in ${formatTimeMs(Math.max(0, r.startsAt - now)).replace(/\.\d+$/, '')}` : `Round ${r.id + 1} starts in ${formatTimeMs(Math.max(0, (r.nextStartsAt ?? now) - now)).replace(/\.\d+$/, '')}`;
       el.classList.add('live');
       el.innerHTML = `<span class="mb-tag">PRIZE POT</span><div class="mb-pot"><b>${solText(payable)}</b> SOL${usd}</div><div class="mb-sub">${left} · ${info.playersOnline.toLocaleString('en-US')} online</div>${best}`;
     } else {

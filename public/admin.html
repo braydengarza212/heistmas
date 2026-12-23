@@ -32,6 +32,9 @@
   .potbox b { font-size: 18px; }
   .potbox input { flex: 0 1 140px; min-width: 100px; }
   .ok { color: #6fe3a0; }
+  .roundbox { border-color: #3a6df0; }
+  .roundbox .big { font-size: 18px; font-weight: 700; }
+  button.start { background: #1f8a4c; font-size: 16px; padding: 10px 20px; }
   button.pay { padding: 4px 10px; font-size: 12px; background: #1f8a4c; }
   .st.failed { background: #401818; color: #ff8a8a; }
   .st.rolled-over { background: #252b38; color: #9aa3b5; }
@@ -84,6 +87,7 @@
     const sum = (a) => a.reduce((t, w) => t + w.sol, 0).toFixed(6);
     out.innerHTML = `
       ${data.dryRun ? '<div class="warn">DRY_RUN is on: the server is not sending payouts, so nothing here has been paid automatically.</div>' : ''}
+      ${data.hostStart ? roundBox(data) : ''}
       ${manual ? `<div class="potbox"><span>Prize pot every round: <b>${(data.potLamports / 1e9).toFixed(4)} SOL</b></span>
         <input id="pot-sol" type="number" min="0" step="0.01" placeholder="New pot in SOL"><button id="pot-save">Set pot</button><span id="pot-msg"></span>
         <span style="color:#9aa3b5;flex-basis:100%">Players see this as the prize pot. You pay the winners yourself, then press <b>Mark paid</b> on their row and paste the transaction link as proof.</span></div>` : ''}
@@ -108,6 +112,8 @@
       </table></div>`;
     document.getElementById('csv').onclick = downloadCsv;
     document.getElementById('reload').onclick = load;
+    const startBtn = document.getElementById('round-start');
+    if (startBtn) startBtn.onclick = () => { if (confirm('Start the prize round now? Everyone online loads in and the race begins after the countdown.')) post('/api/admin/start-round', { countdown: Number(document.getElementById('round-cd').value) || 20 }, document.getElementById('round-msg')); };
     const potSave = document.getElementById('pot-save');
     if (potSave) potSave.onclick = () => post('/api/admin/pot', { sol: Number(document.getElementById('pot-sol').value) }, document.getElementById('pot-msg'));
     out.querySelectorAll('button.pay').forEach((b) => (b.onclick = async () => {
@@ -116,6 +122,18 @@
       await post('/api/admin/mark-paid', { round: Number(b.dataset.round), place: Number(b.dataset.place), proof }, null);
     }));
     out.querySelectorAll('[data-copy]').forEach((b) => (b.onclick = () => navigator.clipboard.writeText(b.dataset.copy).then(() => (b.textContent = 'copied'))));
+  }
+
+  function roundBox(data) {
+    const r = data.round;
+    const left = (t) => fmtTime(Math.max(0, t - data.now)).replace(/\.\d+$/, '');
+    let state;
+    if (r.phase === 'waiting' && r.held) state = `<span class="big">Round ${r.id}: warm-up</span><span>${data.online} player${data.online === 1 ? '' : 's'} online</span>
+        <span>GO after</span><input id="round-cd" type="number" min="12" max="120" value="20" style="flex:0 0 70px"><span>seconds</span><button class="start" id="round-start">Start round ${r.id}</button>`;
+    else if (r.phase === 'waiting') state = `<span class="big">Round ${r.id} is starting</span><span>GO in ${left(r.startsAt)}</span>`;
+    else if (r.phase === 'live') state = `<span class="big">Round ${r.id} is live</span><span>ends in ${left(r.endsAt)} · ${data.online} online</span>`;
+    else state = `<span class="big">Round ${r.id} is over</span><span>results are showing; the next warm-up opens in a few seconds</span>`;
+    return `<div class="potbox roundbox">${state}<span id="round-msg"></span><span style="color:#9aa3b5;flex-basis:100%">Players warm up until you start the round. When you press Start, everyone online loads into the prize round together. Press Refresh to update this box.</span></div>`;
   }
 
   async function post(url, body, msgEl) {

@@ -397,7 +397,7 @@ export class Online implements OnlineView {
     const payable = Math.floor(((pot.lamports + pot.pendingLamports) * (100 - pot.houseCutPercent)) / 100);
     const r = info.round;
     const now = info.now + (Date.now() - this.infoAt);
-    const when = r.phase === 'live' ? `Round ${r.id} is live · ${mmss(r.endsAt - now)} left${now > r.lateJoinUntil ? ' · new players join the next round' : ''}` : r.phase === 'waiting' ? `Round ${r.id} starts in ${mmss(r.startsAt - now)}` : `Round ${r.id + 1} starts in ${mmss((r.nextStartsAt ?? now) - now)}`;
+    const when = r.phase === 'live' ? `Round ${r.id} is live · ${mmss(r.endsAt - now)} left${now > r.lateJoinUntil ? ' · new players join the next round' : ''}` : r.held ? `Warm-up · the host starts round ${r.id} soon` : r.phase === 'waiting' ? `Round ${r.id} starts in ${mmss(r.startsAt - now)}` : r.nextStartsAt === null ? `Round ${r.id} is over · the host starts the next one` : `Round ${r.id + 1} starts in ${mmss((r.nextStartsAt ?? now) - now)}`;
     status.innerHTML = `<div class="srv-pot"><span class="pot-tag">PRIZE POT</span><b>${solText(payable)} SOL</b><span>${when} · top 3 split ${info.config.split.map((p) => p + '%').join(' / ')} · all servers race the same round</span></div>`;
     grid.innerHTML = info.servers.map((s: ServerInfo) => this.serverCard(s)).join('');
   }
@@ -495,6 +495,10 @@ export class Online implements OnlineView {
         <div class="rr-me">${t ? (t.accepted ? `<b>${formatTimeMs(t.timeMs)}</b> · currently <b>#${t.rank ?? '—'}</b>` : `<b>${formatTimeMs(t.timeMs)}</b> · ${esc(t.note ?? 'not eligible')}`) : 'Checking your run…'}</div>
         <h3>Live standings</h3>${list}
         <div class="rr-next">Round ends in <b data-cd="end">${mmss((r?.endsAt ?? now) - now)}</b>. Winners and payouts are announced then.</div>`;
+    } else if (this.hostWaiting() && (this.stage === 'late' || this.stage === 'over' || this.stage === 'out')) {
+      html = `<div class="rr-head"><span class="pill">WARM-UP</span></div>
+        <p class="rr-lead">The next prize round starts when the host starts it. Everyone online loads in together, so warm up on the course while you wait. Warm-up runs don't count.</p>
+        <h3>${r?.held ? 'Last round' : 'Live standings'}</h3>${list}`;
     } else if (this.stage === 'late') {
       html = `<div class="rr-head"><span class="pill">ROUND ${r?.id ?? ''} IN PROGRESS</span></div>
         <p class="rr-lead">This round started a while ago, so you'll race in <b>round ${this.targetRound}</b>. Warm up on the course while you wait — it won't count.</p>
@@ -506,7 +510,7 @@ export class Online implements OnlineView {
         <h3>Final standings</h3>${list}
         <div class="rr-next">Next round starts in <b data-cd="next">${mmss(nextIn)}</b></div>`;
     }
-    const warm = this.stage === 'late' ? `<button class="btn primary" data-r="warmup">WARM UP</button>` : '';
+    const warm = this.stage === 'late' || (this.hostWaiting() && (this.stage === 'results' || this.stage === 'over' || this.stage === 'out')) ? `<button class="btn primary" data-r="warmup">WARM UP</button>` : '';
     el.innerHTML = `${html}<div class="btn-row">${warm}<button class="btn small" data-r="leave">LEAVE SERVER</button></div>`;
     el.querySelectorAll<HTMLElement>('[data-r]').forEach((b) =>
       b.addEventListener('click', () => {
@@ -551,7 +555,7 @@ export class Online implements OnlineView {
       ${this.boardHtml(res, me)}
       ${res.rolledOverLamports > 1000 ? `<div class="rr-roll">${solText(res.rolledOverLamports)} SOL rolls over into the next pot</div>` : ''}
       <div class="rr-me">${mine}</div>
-      <div class="rr-next">Round ${res.round + 1} starts in <b data-cd="next">${mmss(nextIn)}</b> — stay here and you're in.</div>`;
+      ${this.client.config?.hostStart ? `<div class="rr-next">Round ${res.round + 1} starts when the host starts it. Warm up while you wait, and you'll load in with everyone.</div>` : `<div class="rr-next">Round ${res.round + 1} starts in <b data-cd="next">${mmss(nextIn)}</b> — stay here and you're in.</div>`}`;
   }
 
   /** Everyone who escaped, with the loot they made and any SOL they won. */
@@ -606,6 +610,7 @@ export class Online implements OnlineView {
   private async enterNextRace() {
     const r = this.client.round!;
     const now = this.client.serverNow();
+    if (r.phase === 'waiting' && r.held) return this.holdForHost(r.id);
     if (r.phase === 'waiting') return this.prepare(r.id, r.startsAt, r.endsAt, true);
     if (r.phase === 'live' && now < r.lateJoinUntil && this.client.bestMs === null && r.endsAt - now > 15_000) return this.prepare(r.id, r.startsAt, r.endsAt, false);
     // too late for this round: wait for the next one
@@ -614,12 +619,28 @@ export class Online implements OnlineView {
     this.targetRound = r.id + 1;
     this.targetStart = nextStart;
     this.targetEnd = nextStart + cfg.roundSeconds * 1000;
-    if (nextStart - now <= PREP_MS + 3000) return this.prepare(this.targetRound, this.targetStart, this.targetEnd, true);
+    if (cfg.hostStart) {
+      // the host starts the next round: no countdown to wait for
+      this.targetStart = this.targetEnd = Number.MAX_SAFE_INTEGER;
+    } else if (nextStart - now <= PREP_MS + 3000) return this.prepare(this.targetRound, this.targetStart, this.targetEnd, true);
     if (r.phase === 'settling' || r.phase === 'results') {
       this.stage = this.client.results && this.client.results.results.round === r.id ? 'results' : 'over';
     } else this.stage = 'late';
     if (this.app.inHeist) this.app.toMenu(null);
     this.menus.show('round');
+  }
+
+  /** Host-started rounds: warm up on the course until the host presses Start. */
+  private holdForHost(round: number) {
+    this.targetRound = round;
+    this.targetStart = this.targetEnd = Number.MAX_SAFE_INTEGER;
+    void this.warmUp();
+  }
+
+  /** The host is holding the next prize round (players warm up meanwhile). */
+  private hostWaiting() {
+    const r = this.client.round;
+    return !!this.client.config?.hostStart && (!r || r.held === true || r.phase === 'settling' || r.phase === 'results');
   }
 
   private nextStartAt() {
@@ -698,8 +719,9 @@ export class Online implements OnlineView {
         this.app.toMenu(null);
         this.menus.show('round');
       }
-    }, 'Warm-up run — this one does not count');
+    }, this.hostWaiting() ? 'Warm-up: the prize round starts when the host starts it' : 'Warm-up run — this one does not count');
     if (heist) heist.skipIntro();
+    if (heist && this.hostWaiting()) this.hud.notify('WARM-UP', 'info', "This run doesn't count. Everyone loads into the prize round when the host starts it.");
   }
 
   // ------------------------------------------------------------ heist events
@@ -764,6 +786,12 @@ export class Online implements OnlineView {
         const r = m.round;
         if (r.id === this.targetRound && r.phase === 'live' && this.telemetry && !this.telemetry.started) this.telemetry.begin();
         if (r.id === this.targetRound && r.phase === 'settling' && (this.stage === 'racing' || this.stage === 'waiting' || this.stage === 'building')) this.roundOver();
+        if (this.client.config?.hostStart && r.phase === 'waiting' && !r.held && ['warmup', 'late', 'results', 'over', 'out'].includes(this.stage)) {
+          this.hud.notify(`ROUND ${r.id} IS STARTING`, 'star', 'Loading everyone into the prize round…');
+          void this.prepare(r.id, r.startsAt, r.endsAt, true);
+          break;
+        }
+        if (this.client.config?.hostStart && r.held && r.id > this.targetRound) this.targetRound = r.id;
         if (this.menus.active === 'round') this.renderRound();
         break;
       }

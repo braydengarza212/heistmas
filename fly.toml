@@ -18,6 +18,8 @@ primary_region = "iad"
   TRUST_PROXY = "true"
   # You set the prize pot on /admin.html and pay the winners yourself.
   PAYOUT_MODE = "manual"
+  # Players warm up until you press Start round on /admin.html.
+  HOST_STARTS_ROUNDS = "true"
 
 # Accounts, the prize ledger, round history and the winners log live here.
 [mounts]
