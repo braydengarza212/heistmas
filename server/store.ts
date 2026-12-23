@@ -44,6 +44,7 @@ export interface PayoutRecord {
 export interface WinnerEntry {
   round: number;
   place: number;
+  userId?: string;
   username: string;
   wallet: string;
   timeMs: number;
@@ -66,6 +67,8 @@ export interface ClaimRecord {
 export interface TreasuryLedger {
   /** Lamports rolled over into the next round's pot. */
   carryLamports: number;
+  /** Manual payouts: the pot each round, as last set on /admin.html. */
+  manualPotLamports?: number;
   /** Lamports claimed since the last round settled (belong to the next pot). */
   accruedLamports: number;
   /** Payouts that failed and are owed to winners (retried automatically). */

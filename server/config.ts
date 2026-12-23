@@ -53,6 +53,8 @@ for (let i = 1; i < split.length; i++) if (split[i] > split[i - 1]) throw new Er
 
 const chainMode = env('CHAIN_MODE', 'mock');
 if (chainMode !== 'mock' && chainMode !== 'live') throw new Error('CHAIN_MODE must be "mock" or "live"');
+const payoutMode = env('PAYOUT_MODE', 'auto');
+if (payoutMode !== 'auto' && payoutMode !== 'manual') throw new Error('PAYOUT_MODE must be "auto" or "manual"');
 const cluster = env('SOLANA_CLUSTER', 'mainnet-beta');
 if (cluster !== 'mainnet-beta' && cluster !== 'devnet') throw new Error('SOLANA_CLUSTER must be "mainnet-beta" or "devnet"');
 
@@ -103,6 +105,10 @@ export const config = {
 
   // ---- chain
   chainMode: chainMode as 'mock' | 'live',
+  /** manual = a fixed pot you set on /admin.html; you pay winners yourself and mark them paid there. */
+  payoutMode: payoutMode as 'auto' | 'manual',
+  /** Starting pot per round in manual mode (change it any time on /admin.html). */
+  manualPotLamports: sol('MANUAL_POT_SOL', 0),
   cluster: cluster as 'mainnet-beta' | 'devnet',
   rpcUrl: env('SOLANA_RPC_URL', cluster === 'devnet' ? 'https://api.devnet.solana.com' : 'https://api.mainnet-beta.solana.com'),
   wsUrl: env('SOLANA_WS_URL', ''),
@@ -144,7 +150,7 @@ export function explorerTx(sig: string) {
 export function explorerTemplates() {
   const q = config.cluster === 'devnet' ? '?cluster=devnet' : '';
   return {
-    tx: config.chainMode === 'mock' ? '' : `https://solscan.io/tx/{sig}${q}`,
+    tx: config.chainMode === 'mock' && config.payoutMode !== 'manual' ? '' : `https://solscan.io/tx/{sig}${q}`,
     account: config.chainMode === 'mock' ? '' : `https://solscan.io/account/{addr}${q}`,
   };
 }

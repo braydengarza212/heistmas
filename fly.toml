@@ -16,6 +16,8 @@ primary_region = "iad"
   DATA_DIR = "/data"
   # Fly's proxy sits in front of the app: use the real visitor IP for per-IP limits
   TRUST_PROXY = "true"
+  # You set the prize pot on /admin.html and pay the winners yourself.
+  PAYOUT_MODE = "manual"
 
 # Accounts, the prize ledger, round history and the winners log live here.
 [mounts]

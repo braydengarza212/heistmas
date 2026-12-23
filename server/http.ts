@@ -171,12 +171,36 @@ export function createHttp(deps: { cfg: Config; game: Game; accounts: Accounts; 
     }
     if (req.method === 'GET' && path === '/api/admin/winners') {
       if (!cfg.adminToken || bearer(req) !== cfg.adminToken) return json(res, 401, { error: 'auth' });
-      const tx = (sig: string | null) => (sig ? `https://solscan.io/tx/${sig}${cfg.cluster === 'devnet' ? '?cluster=devnet' : ''}` : '');
+      const tx = (sig: string | null) => (!sig ? '' : /^https?:\/\//.test(sig) ? sig : `https://solscan.io/tx/${sig}${cfg.cluster === 'devnet' ? '?cluster=devnet' : ''}`);
       const list = store.winners.data.list
         .slice()
         .reverse()
         .map((w) => ({ ...w, sol: w.lamports / 1e9, proof: tx(w.signature) }));
-      return json(res, 200, { cluster: cfg.cluster, dryRun: cfg.dryRun, winners: list });
+      return json(res, 200, { cluster: cfg.cluster, dryRun: cfg.dryRun && cfg.payoutMode !== 'manual', payoutMode: cfg.payoutMode, potLamports: treasury.potLamports(), winners: list });
+    }
+    if (req.method === 'POST' && (path === '/api/admin/pot' || path === '/api/admin/mark-paid')) {
+      if (!cfg.adminToken || bearer(req) !== cfg.adminToken) return json(res, 401, { error: 'auth' });
+      if (cfg.payoutMode !== 'manual') return json(res, 400, { error: 'mode', message: 'Only in manual payout mode (PAYOUT_MODE=manual).' });
+      let body: Record<string, unknown>;
+      try {
+        body = await readBody(req);
+      } catch {
+        return json(res, 400, { error: 'bad-request', message: 'Bad request.' });
+      }
+      if (path === '/api/admin/pot') {
+        const sol = Number(body.sol);
+        if (!Number.isFinite(sol) || sol < 0 || sol > 100_000) return json(res, 400, { error: 'bad-request', message: 'Enter a SOL amount, e.g. 0.5' });
+        treasury.setManualPot(Math.round(sol * 1e9));
+        return json(res, 200, { potLamports: treasury.potLamports() });
+      }
+      const proof = String(body.proof ?? '').trim().slice(0, 500);
+      if (proof.length < 8) return json(res, 400, { error: 'bad-request', message: 'Paste the transaction link or signature as proof.' });
+      try {
+        const e = treasury.markManualPaid(Number(body.round), Number(body.place), proof);
+        return json(res, 200, { ok: true, winner: e });
+      } catch (err) {
+        return json(res, 400, { error: 'bad-request', message: (err as Error).message });
+      }
     }
     return json(res, 404, { error: 'not-found' });
   }

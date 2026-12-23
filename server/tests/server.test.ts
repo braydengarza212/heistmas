@@ -277,3 +277,38 @@ test('an accounts reset deletes every username + SOL address once, so everyone s
   assert.equal(again.accountsWiped, 0);
   assert.ok(again.userById('comet'));
 });
+
+test('manual payouts: fixed pot, winners pending until the host marks each one paid', async () => {
+  const store = freshStore();
+  const chain = new MockChain(0, 1_000_000_000);
+  await chain.init();
+  const t = new Treasury(chain, store, { ...config, payoutMode: 'manual', manualPotLamports: 1_000_000_000 }, () => {});
+  await t.start();
+  chain.addFees(5_000_000_000);
+  assert.equal(t.potLamports(), 1_000_000_000, 'fees never change a manual pot');
+  t.setManualPot(2_000_000_000);
+  assert.equal(t.state().mode, 'manual');
+  assert.equal(t.state().lamports, 2_000_000_000);
+
+  const updates: number[] = [];
+  t.onPayoutUpdate = (round) => updates.push(round);
+  const u = (n: string) => ({ userId: n.toLowerCase(), username: n, wallet: wallet(), timeMs: 60_000 });
+  const res = await t.settle(3, [u('Ana'), u('Ben')]);
+  assert.deepEqual(res.winners.map((w) => [w.lamports, w.status]), [[1_000_000_000, 'pending'], [600_000_000, 'pending']]);
+  assert.equal(res.rolledOverLamports, 0, 'nothing rolls over in manual mode');
+  assert.equal(t.potLamports(), 2_000_000_000, 'the next pot is the same fixed amount');
+  assert.equal(store.treasury.data.owedLamports, 1_600_000_000);
+  assert.equal(await chain.walletBalance(), 1_000_000_000, 'nothing is sent automatically');
+
+  t.markManualPaid(3, 1, 'https://example.com/tx/abc123');
+  assert.throws(() => t.markManualPaid(3, 1, 'https://example.com/tx/abc123'), /already/);
+  assert.throws(() => t.markManualPaid(3, 3, 'https://example.com/tx/x'), /no prize/);
+  const log = store.winners.data.list;
+  assert.deepEqual(log.map((w) => [w.place, w.status, w.signature]), [[1, 'sent', 'https://example.com/tx/abc123'], [2, 'pending', null]]);
+  assert.equal(store.treasury.data.payouts[0].status, 'pending', 'the round stays pending until every winner is paid');
+  t.markManualPaid(3, 2, 'sig2sig2sig2');
+  assert.equal(store.treasury.data.payouts[0].status, 'sent');
+  assert.equal(store.treasury.data.owedLamports, 0);
+  assert.equal(store.treasury.data.paidTotalLamports, 1_600_000_000);
+  assert.deepEqual(updates, [3, 3]);
+});

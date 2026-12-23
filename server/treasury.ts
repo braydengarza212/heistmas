@@ -55,7 +55,25 @@ export class Treasury {
     return this.store.treasury.data;
   }
 
+  private get manual() {
+    return this.cfg.payoutMode === 'manual';
+  }
+
+  /** Manual payouts: the fixed pot every round. */
+  manualPot() {
+    return this.ledger.manualPotLamports ?? this.cfg.manualPotLamports;
+  }
+
+  setManualPot(lamports: number) {
+    this.ledger.manualPotLamports = Math.max(0, Math.round(lamports));
+    this.store.treasury.flush();
+    this.log(`pot: set to ${(this.manualPot() / 1e9).toFixed(6)} SOL per round`);
+    this.emit();
+  }
+
   async start() {
+    // Manual payouts: no fees are claimed and nothing is sent from here.
+    if (this.manual) return this.emit();
     this.chain.onActivity(() => this.nudge());
     await this.check(true);
     this.poll = setInterval(() => void this.check(), this.cfg.claimPollSeconds * 1000);
@@ -142,6 +160,7 @@ export class Treasury {
 
   /** Pot currently headed to the next settlement (before the house cut). */
   potLamports() {
+    if (this.manual) return this.manualPot();
     return this.ledger.carryLamports + this.ledger.accruedLamports;
   }
 
@@ -151,7 +170,7 @@ export class Treasury {
       round: this.currentRound,
       lamports: this.potLamports(),
       pendingLamports: Math.max(0, this.pending),
-      carriedLamports: L.carryLamports,
+      carriedLamports: this.manual ? 0 : L.carryLamports,
       split: this.cfg.split,
       houseCutPercent: this.cfg.houseCutPercent,
       solUsd: this.solUsd,
@@ -159,7 +178,7 @@ export class Treasury {
       lastClaimLamports: L.lastClaim?.lamports ?? 0,
       claimedTotalLamports: L.claimedTotalLamports,
       paidTotalLamports: L.paidTotalLamports,
-      mode: this.chain.mode,
+      mode: this.manual ? 'manual' : this.chain.mode,
       status: this.degraded ? 'degraded' : 'ok',
     };
   }
@@ -173,6 +192,7 @@ export class Treasury {
    * finishers (fastest first) and pays them in one transaction.
    */
   async settle(round: number, ranked: WinnerInput[]): Promise<SettleResult> {
+    if (this.manual) return this.settleManual(round, ranked);
     // Sweep whatever arrived during the round so it counts for this pot.
     try {
       this.pending = await this.chain.pendingFees();
@@ -215,6 +235,7 @@ export class Treasury {
       this.store.winners.data.list.push({
         round,
         place: w.i + 1,
+        userId: w.t.userId,
         username: w.t.username,
         wallet: w.t.wallet,
         timeMs: w.t.timeMs,
@@ -242,6 +263,95 @@ export class Treasury {
     await this.pay(rec);
     for (const w of winners) if (w.lamports > 0) Object.assign(w, { status: rec.status, signature: rec.signature });
     return { potLamports: pot, houseLamports: house, rolledOverLamports: rolledOver, winners };
+  }
+
+/**
+   * Manual payouts: the fixed pot is split between the top finishers and
+   * recorded as pending. Nothing rolls over; the host pays each winner and
+   * marks them paid on /admin.html.
+   */
+  private settleManual(round: number, ranked: WinnerInput[]): SettleResult {
+    const L = this.ledger;
+    const pot = this.manualPot();
+    const house = Math.floor((pot * this.cfg.houseCutPercent) / 100);
+    const top = ranked.slice(0, this.cfg.split.length);
+    const { amounts, paid } = splitPot(pot - house, this.cfg.split, top.length, this.cfg.minPayoutLamports);
+    const at = Date.now();
+    const transfers = top
+      .map((w, i) => ({ place: i + 1, userId: w.userId, username: w.username, wallet: w.wallet, lamports: amounts[i], timeMs: w.timeMs }))
+      .filter((t) => t.lamports > 0);
+    top.forEach((w, i) =>
+      this.store.winners.data.list.push({
+        round,
+        place: i + 1,
+        userId: w.userId,
+        username: w.username,
+        wallet: w.wallet,
+        timeMs: w.timeMs,
+        lamports: amounts[i],
+        status: amounts[i] > 0 ? 'pending' : 'rolled-over',
+        signature: null,
+        at,
+      }),
+    );
+    this.store.winners.flush();
+    if (transfers.length) {
+      L.payouts.push({ round, createdAt: at, transfers, status: 'pending', signature: null, attempts: 0 });
+      if (L.payouts.length > 1000) L.payouts.splice(0, L.payouts.length - 1000);
+      L.owedLamports += paid;
+      this.store.treasury.touch();
+      this.log(`round ${round}: owed ${transfers.map((t) => `${t.username} ${(t.lamports / 1e9).toFixed(6)} SOL`).join(', ')} (pay on /admin.html)`);
+    } else this.log(`round ${round}: no winners`);
+    this.emit();
+    const winners: Winner[] = top.map((w, i) => ({
+      place: i + 1,
+      username: w.username,
+      wallet: shortWallet(w.wallet),
+      timeMs: w.timeMs,
+      lamports: amounts[i],
+      status: amounts[i] > 0 ? 'pending' : 'rolled-over',
+      signature: null,
+    }));
+    return { potLamports: pot, houseLamports: house, rolledOverLamports: 0, winners };
+  }
+
+  /** Manual payouts: the host paid one winner. `proof` is the transaction link or signature. */
+  markManualPaid(round: number, place: number, proof: string) {
+    const list = this.store.winners.data.list;
+    const e = list.find((w) => w.round === round && w.place === place && w.lamports > 0);
+    if (!e) throw new Error('There is no prize for that place in that round.');
+    if (e.status === 'sent') throw new Error('That prize is already marked paid.');
+    e.status = 'sent';
+    e.signature = proof;
+    e.paidAt = Date.now();
+    e.lastError = undefined;
+    this.store.winners.flush();
+
+    const L = this.ledger;
+    L.owedLamports = Math.max(0, L.owedLamports - e.lamports);
+    L.paidTotalLamports += e.lamports;
+    const u = e.userId ? this.store.userById(e.userId) : undefined;
+    if (u) {
+      u.wonLamports += e.lamports;
+      u.podiums++;
+      if (e.place === 1) u.wins++;
+      this.store.touchUsers();
+    }
+    const rec = L.payouts.find((p) => p.round === round);
+    if (rec && rec.transfers.every((t) => list.some((w) => w.round === round && w.place === t.place && w.status === 'sent'))) {
+      rec.status = 'sent';
+      rec.sentAt = Date.now();
+    }
+    this.store.treasury.touch();
+    this.log(`round ${round}: marked ${e.username} paid ${(e.lamports / 1e9).toFixed(6)} SOL (${proof})`);
+    this.emit();
+    this.onPayoutUpdate(
+      round,
+      list
+        .filter((w) => w.round === round)
+        .map((w) => ({ place: w.place, username: w.username, wallet: shortWallet(w.wallet), timeMs: w.timeMs, lamports: w.lamports, status: w.status, signature: w.signature })),
+    );
+    return e;
   }
 
   /** Sends (or re-sends) one payout record, then updates the permanent winners log. */

@@ -92,6 +92,7 @@ export class Online implements OnlineView {
     }
   }
   explorerTx(sig: string) {
+    if (/^https?:\/\//.test(sig)) return sig;
     const tpl = this.client.config?.explorerTx ?? this.infoCache?.config.explorerTx ?? '';
     return tpl ? tpl.replace('{sig}', sig) : '';
   }
@@ -287,7 +288,7 @@ export class Online implements OnlineView {
         <p class="reg-lead">Paste the <b>Solana wallet address</b> that receives your prizes when you finish in the top 3. It is locked to <b>${esc(this.regName)}</b> once set, so double-check it.</p>
         <label class="field"><span>Solana address</span><input id="reg-wallet" type="text" maxlength="44" autocomplete="off" spellcheck="false" placeholder="e.g. 7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU" value="${esc(this.regWallet)}"></label>
         <div class="field-note" id="reg-wallet-note">Your public address only. We never ask for a recovery phrase or private key — anyone who does is scamming you.</div>
-        <label class="check"><input type="checkbox" id="reg-agree"><span>I'm 18 or older and I accept the rules: each round, only the 3 fastest verified escapes win (${split.map((p) => `${p}%`).join(' / ')} of the pot), payouts are sent automatically to this address, one account per person, and cheating voids prizes. Prize games may not be allowed where you live; that's on me to check.</span></label>
+        <label class="check"><input type="checkbox" id="reg-agree"><span>I'm 18 or older and I accept the rules: each round, only the 3 fastest verified escapes win (${split.map((p) => `${p}%`).join(' / ')} of the pot), ${this.infoCache?.pot?.mode === 'manual' ? 'prizes are paid to this address' : 'payouts are sent automatically to this address'}, one account per person, and cheating voids prizes. Prize games may not be allowed where you live; that's on me to check.</span></label>
         <div class="field-note bad" id="reg-error"></div>
         <div class="btn-row"><button class="btn primary" id="reg-create">CREATE ACCOUNT</button><button class="btn small" id="reg-back">BACK</button></div>`;
       const inp = body.querySelector<HTMLInputElement>('#reg-wallet')!;
@@ -425,24 +426,32 @@ export class Online implements OnlineView {
     const devLink = dev ? this.explorerAccount(dev) : '';
     const stat = (label: string, val: string) => `<div class="cstat"><small>${label}</small><b>${val}</b></div>`;
     const payable = pot ? Math.floor(((pot.lamports + pot.pendingLamports) * (100 - pot.houseCutPercent)) / 100) : 0;
+    const manual = pot?.mode === 'manual';
     const usd = pot?.solUsd ? ` ≈ $${Math.round((payable / LAMPORTS_PER_SOL) * pot.solUsd).toLocaleString('en-US')}` : '';
     el.innerHTML = `
       <div class="coin-hero">
         <div class="coin-mark">$${esc(tok.symbol)}</div>
         <div><h2>A memecoin launched on pump.fun</h2>
-        <p>Every trade of $${esc(tok.symbol)} pays a small creator fee. This game claims those fees around the clock and hands them to the fastest robbers. ${every}, a new pot is up for grabs.</p></div>
+        <p>${manual ? `${every}, a new prize pot of ${solText(payable)} SOL is up for grabs. The 3 fastest robbers win it.` : `Every trade of $${esc(tok.symbol)} pays a small creator fee. This game claims those fees around the clock and hands them to the fastest robbers. ${every}, a new pot is up for grabs.`}</p></div>
       </div>
       <div class="coin-ca"><span>Contract address</span>${tok.mint ? `<code>${esc(tok.mint)}</code><button class="btn small green" id="coin-copy">COPY</button>` : `<code>Announced at launch</code>`}</div>
       <div class="coin-links">${tok.pumpUrl ? `<a class="btn small gold" href="${esc(tok.pumpUrl)}" target="_blank" rel="noopener">View on pump.fun ↗</a>` : ''}${devLink ? `<a class="btn small" href="${esc(devLink)}" target="_blank" rel="noopener">Prize wallet on Solscan ↗</a>` : ''}${tok.links
         .map((l) => `<a class="btn small" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)} ↗</a>`)
         .join('')}</div>
-      ${pot ? `<div class="coin-stats">${stat('Prize pot now', `${solText(payable)} SOL${usd}`)}${stat('Paid to winners so far', `${solText(pot.paidTotalLamports)} SOL`)}${stat('Creator fees claimed', `${solText(pot.claimedTotalLamports)} SOL`)}${stat('Rounds played', String(Math.max(0, (info!.round.id ?? 1) - 1)))}</div>` : ''}
+      ${pot ? `<div class="coin-stats">${stat('Prize pot now', `${solText(payable)} SOL${usd}`)}${stat('Paid to winners so far', `${solText(pot.paidTotalLamports)} SOL`)}${manual ? '' : stat('Creator fees claimed', `${solText(pot.claimedTotalLamports)} SOL`)}${stat('Rounds played', String(Math.max(0, (info!.round.id ?? 1) - 1)))}</div>` : ''}
       <h3>How the prize pot works</h3>
-      <ol class="coin-steps">
+      <ol class="coin-steps">${
+        manual
+          ? `
+        <li><b>One prize pot every round.</b> Each round's pot is set by the host and shown live on the menu.</li>
+        <li><b>${every}, a new race.</b> All ${servers} servers run the same round. Grab $5,000 of loot, fight through all 10 stages and reach the getaway van as fast as you can.</li>
+        <li><b>Top 3 get paid.</b> The 3 fastest verified escapes split the pot ${split.map((p, i) => `${['1st', '2nd', '3rd', '4th', '5th'][i]} ${p}%`).join(', ')}. The host sends each prize to the winner's Solana address and posts the transaction link here once it's paid. Nobody else wins.</li>`
+          : `
         <li><b>Trades pay creator fees.</b> pump.fun sends a creator fee from every $${esc(tok.symbol)} trade to the coin's creator vault.</li>
         <li><b>Fees are claimed 24/7.</b> The game server claims them into the prize wallet as soon as they're there, day and night — watch the pot grow live while you play.</li>
         <li><b>${every}, a new race.</b> All ${servers} servers run the same round. Grab $5,000 of loot, fight through all 10 stages and reach the getaway van as fast as you can.</li>
-        <li><b>Top 3 get paid.</b> The 3 fastest verified escapes split the pot ${split.map((p, i) => `${['1st', '2nd', '3rd', '4th', '5th'][i]} ${p}%`).join(', ')}. It's sent automatically to their Solana address, with a public transaction link. Nobody else wins; unclaimed shares roll into the next pot.</li>
+        <li><b>Top 3 get paid.</b> The 3 fastest verified escapes split the pot ${split.map((p, i) => `${['1st', '2nd', '3rd', '4th', '5th'][i]} ${p}%`).join(', ')}. It's sent automatically to their Solana address, with a public transaction link. Nobody else wins; unclaimed shares roll into the next pot.</li>`
+      }
       </ol>
       <p class="coin-fine">$${esc(tok.symbol)} is a memecoin with no intrinsic value and no expectation of financial return. It is not an investment and nothing here is financial advice. You do not need to buy or hold it to play or to win. Memecoin prices are extremely volatile; never spend money you can't afford to lose. Prize games may be restricted where you live, and you must be 18 or older to win.</p>
       <div class="back-row"><button class="btn small" id="coin-back">BACK</button></div>`;
@@ -523,7 +532,9 @@ export class Online implements OnlineView {
                 ? link
                   ? `<a href="${link}" target="_blank" rel="noopener">Sent · view transaction ↗</a>`
                   : 'Sent'
-                : w.status === 'sending'
+                : w.status === 'pending'
+                  ? 'Prize pending: the host pays it soon'
+                  : w.status === 'sending'
                   ? 'Sending…'
                   : w.status === 'failed'
                     ? 'Delayed — retrying automatically'
@@ -532,7 +543,7 @@ export class Online implements OnlineView {
             return `<div class="pod p${w.place} ${w.username === me ? 'me' : ''}"><div class="pod-place">${places[w.place - 1]}</div><div class="pod-name">${esc(w.username)}</div><div class="pod-time">${formatTimeMs(w.timeMs)}</div>${stole !== undefined ? `<div class="pod-loot">Stole ${formatMoney(stole)}</div>` : ''}<div class="pod-amt">${w.lamports ? `+${solText(w.lamports)} SOL` : '—'}</div><div class="pod-wallet">${esc(w.wallet)}</div><div class="pod-st">${status}</div></div>`;
           })
           .join('')
-      : `<div class="empty-note">Nobody escaped in time. The whole pot rolls into the next round!</div>`;
+      : `<div class="empty-note">${this.infoCache?.pot?.mode === 'manual' ? 'Nobody escaped in time. No prizes this round.' : 'Nobody escaped in time. The whole pot rolls into the next round!'}</div>`;
     const mine = you.rank ? (you.rank <= res.winners.length ? `You placed <b>#${you.rank}</b> — you won! Check your wallet.` : `You placed <b>#${you.rank}</b> · ${formatTimeMs(you.timeMs ?? 0)}. Only the top 3 win.`) : `You didn't escape this round.`;
     const nextIn = this.nextStartAt() - this.client.serverNow();
     return `<div class="rr-head"><span class="pill gold">ROUND ${res.round} WINNERS</span><span>Prize pot ${solText(res.potLamports)} SOL · ${res.finishers} of ${res.players} escaped</span></div>

@@ -62,7 +62,8 @@ export interface PotState {
   claimedTotalLamports: number;
   /** All-time SOL sent to winners. */
   paidTotalLamports: number;
-  mode: 'mock' | 'live';
+  /** manual = a fixed pot set by the host, who pays winners by hand. */
+  mode: 'mock' | 'live' | 'manual';
   status: 'ok' | 'degraded';
 }
 
@@ -82,7 +83,8 @@ export interface Standings {
   players: number;
 }
 
-export type PayoutStatus = 'sending' | 'sent' | 'failed' | 'rolled-over';
+/** pending = won, waiting for the host to pay it (manual payouts). */
+export type PayoutStatus = 'pending' | 'sending' | 'sent' | 'failed' | 'rolled-over';
 
 export interface Winner {
   place: number;

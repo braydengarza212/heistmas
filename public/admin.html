@@ -27,7 +27,12 @@
   td.num { text-align: right; font-variant-numeric: tabular-nums; }
   .st { padding: 2px 8px; border-radius: 99px; font-size: 12px; font-weight: 600; }
   .st.sent { background: #123d25; color: #6fe3a0; }
-  .st.sending { background: #3a3210; color: #ffd866; }
+  .st.sending, .st.pending { background: #3a3210; color: #ffd866; }
+  .potbox { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; background: #181c26; border: 1px solid #2a3142; border-radius: 8px; padding: 12px 14px; margin-bottom: 14px; }
+  .potbox b { font-size: 18px; }
+  .potbox input { flex: 0 1 140px; min-width: 100px; }
+  .ok { color: #6fe3a0; }
+  button.pay { padding: 4px 10px; font-size: 12px; background: #1f8a4c; }
   .st.failed { background: #401818; color: #ff8a8a; }
   .st.rolled-over { background: #252b38; color: #9aa3b5; }
   a { color: #8fb3ff; }
@@ -39,7 +44,7 @@
   <h1>Podium winners</h1>
   <p class="sub">Every 1st, 2nd and 3rd place, with their full payout address and the transaction that paid them. Newest first.</p>
   <form id="login">
-    <input id="token" type="password" placeholder="Admin token (ADMIN_TOKEN on Railway)" autocomplete="off">
+    <input id="token" type="password" placeholder="Admin token (ADMIN_TOKEN on Fly.io)" autocomplete="off">
     <button>Show winners</button>
   </form>
   <div id="out"></div>
@@ -74,10 +79,14 @@
 
   function render(data) {
     const paid = rows.filter((w) => w.status === 'sent');
-    const owed = rows.filter((w) => w.status === 'sending' || w.status === 'failed');
+    const owed = rows.filter((w) => w.status === 'pending' || w.status === 'sending' || w.status === 'failed');
+    const manual = data.payoutMode === 'manual';
     const sum = (a) => a.reduce((t, w) => t + w.sol, 0).toFixed(6);
     out.innerHTML = `
       ${data.dryRun ? '<div class="warn">DRY_RUN is on: the server is not sending payouts, so nothing here has been paid automatically.</div>' : ''}
+      ${manual ? `<div class="potbox"><span>Prize pot every round: <b>${(data.potLamports / 1e9).toFixed(4)} SOL</b></span>
+        <input id="pot-sol" type="number" min="0" step="0.01" placeholder="New pot in SOL"><button id="pot-save">Set pot</button><span id="pot-msg"></span>
+        <span style="color:#9aa3b5;flex-basis:100%">Players see this as the prize pot. You pay the winners yourself, then press <b>Mark paid</b> on their row and paste the transaction link as proof.</span></div>` : ''}
       <div class="stats">
         <span>Podium finishes <b>${rows.length}</b></span>
         <span>Paid <b>${paid.length}</b> (${sum(paid)} SOL)</span>
@@ -86,7 +95,7 @@
       </div>
       <div class="bar"><button class="ghost" id="csv">Download CSV</button><button class="ghost" id="reload">Refresh</button></div>
       <div class="scroll"><table>
-        <thead><tr><th>Round</th><th>Place</th><th>Player</th><th>Wallet</th><th>Time</th><th class="num">SOL</th><th>Status</th><th>Proof</th><th>Round ended</th><th>Paid at</th></tr></thead>
+        <thead><tr><th>Round</th><th>Place</th><th>Player</th><th>Wallet</th><th>Time</th><th class="num">SOL</th><th>Status</th><th>Proof</th><th>Round ended</th><th>Paid at</th>${manual ? '<th></th>' : ''}</tr></thead>
         <tbody>${rows.map((w) => `<tr>
           <td>${w.round}</td><td>${place(w.place)}</td><td>${esc(w.username)}</td>
           <td class="wallet">${esc(w.wallet)} <button class="copy" data-copy="${esc(w.wallet)}">copy</button></td>
@@ -94,11 +103,30 @@
           <td><span class="st ${esc(w.status)}" title="${esc(w.lastError || '')}">${esc(w.status)}</span></td>
           <td>${w.proof ? `<a href="${esc(w.proof)}" target="_blank" rel="noopener">Solscan</a>` : '—'}</td>
           <td>${fmtDate(w.at)}</td><td>${fmtDate(w.paidAt)}</td>
-        </tr>`).join('') || '<tr><td colspan="10">No podium finishes recorded yet.</td></tr>'}</tbody>
+          ${manual ? `<td>${w.status === 'pending' ? `<button class="pay" data-round="${w.round}" data-place="${w.place}" data-name="${esc(w.username)}" data-sol="${w.sol.toFixed(6)}">Mark paid</button>` : ''}</td>` : ''}
+        </tr>`).join('') || '<tr><td colspan="11">No podium finishes recorded yet.</td></tr>'}</tbody>
       </table></div>`;
     document.getElementById('csv').onclick = downloadCsv;
     document.getElementById('reload').onclick = load;
+    const potSave = document.getElementById('pot-save');
+    if (potSave) potSave.onclick = () => post('/api/admin/pot', { sol: Number(document.getElementById('pot-sol').value) }, document.getElementById('pot-msg'));
+    out.querySelectorAll('button.pay').forEach((b) => (b.onclick = async () => {
+      const proof = prompt(`Paste the transaction link (or signature) for the ${b.dataset.sol} SOL you sent to ${b.dataset.name}:`);
+      if (!proof) return;
+      await post('/api/admin/mark-paid', { round: Number(b.dataset.round), place: Number(b.dataset.place), proof }, null);
+    }));
     out.querySelectorAll('[data-copy]').forEach((b) => (b.onclick = () => navigator.clipboard.writeText(b.dataset.copy).then(() => (b.textContent = 'copied'))));
+  }
+
+  async function post(url, body, msgEl) {
+    try {
+      const r = await fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${tokenEl.value.trim()}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { const m = j.message || `Error ${r.status}`; if (msgEl) { msgEl.className = 'err'; msgEl.textContent = m; } else alert(m); return; }
+      await load();
+    } catch (e) {
+      if (msgEl) { msgEl.className = 'err'; msgEl.textContent = e.message; } else alert(e.message);
+    }
   }
 
   function downloadCsv() {

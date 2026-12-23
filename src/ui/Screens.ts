@@ -412,7 +412,7 @@ export class Menus {
       ? r.winners
           .map((w) => {
             const link = w.signature && this.online?.explorerTx(w.signature);
-            const status = w.status === 'sent' ? (link ? `<a href="${link}" target="_blank" rel="noopener">sent ↗</a>` : 'sent') : w.status === 'sending' ? 'sending…' : w.status === 'failed' ? 'retrying' : 'rolled over';
+            const status = w.status === 'sent' ? (link ? `<a href="${link}" target="_blank" rel="noopener">sent ↗</a>` : 'sent') : w.status === 'pending' ? 'pending' : w.status === 'sending' ? 'sending…' : w.status === 'failed' ? 'retrying' : 'rolled over';
             return `<div class="wr ${w.username === me ? 'me' : ''}"><span class="pl p${w.place}">${places[w.place - 1]}</span><span class="nm">${esc(w.username)}</span><span class="tm">${formatTimeMs(w.timeMs)}</span><span class="amt">${w.lamports ? `${solText(w.lamports)} SOL` : '—'}</span><span class="st">${status}</span></div>`;
           })
           .join('')
